@@ -35,7 +35,7 @@ initial begin #1731; forever #5000 clk_mem = ~clk_mem; end
 reg          reset_in  = 1'b0;                    // active low
 reg          cache_rst = 1'b0;                    // active low
 // The unit port (Stage E2 Task 3): see rtl/sdram/cpu_cache_new.v.
-reg  [25:1]  cpuAddr   = 25'd0;                   // word address of word A
+reg  [27:1]  cpuAddr   = 27'd0;                   // word address of word A
 reg          cpu_req   = 1'b0;
 reg          cpu_we    = 1'b0;
 reg          cpu_ir    = 1'b0;
@@ -103,7 +103,7 @@ mem_stub #(
 // ---------------------------------------------------------------- reference model
 // 32 kB window of DDR3 at BASE, as 16-bit words.
 localparam [31:0] BASE  = 32'h0010_0000;
-localparam [25:1] WBASE = BASE[25:1];             // word address of BASE
+localparam [27:1] WBASE = BASE[27:1];             // word address of BASE
 localparam integer NW   = 16384;                  // 32 kB / 2
 
 reg [15:0] ref_mem [0:NW-1];
@@ -116,7 +116,7 @@ integer i, j, k, n, gap;
 integer cyc;
 integer seed;
 reg [15:0] rd;
-reg [25:1] wa;
+reg [27:1] wa;
 reg [127:0] line;
 reg [15:0] tmp;
 
@@ -130,12 +130,12 @@ task record;                                      // one PASS/FAIL line per test
 endtask
 
 function integer refidx;                          // ref_mem index of a word address
-  input [25:1] a;
+  input [27:1] a;
   begin refidx = a - WBASE; end
 endfunction
 
 task ref_write;
-  input [25:1] a;
+  input [27:1] a;
   input [15:0] d;
   input [ 1:0] bs;                                // {upper, lower}, active high
   begin
@@ -165,7 +165,7 @@ endtask
 task cpu_unit;
   input          we;
   input          ir;
-  input  [25:1]  a;
+  input  [27:1]  a;
   input  [ 3:0]  bs;
   input  [31:0]  wdat;
   output [31:0]  rdat;
@@ -184,7 +184,7 @@ task cpu_unit;
 endtask
 
 task cpu_read;
-  input  [25:1]  a;
+  input  [27:1]  a;
   input          ir;                              // 1 = instruction read
   output [15:0]  d;
   output integer c;
@@ -195,7 +195,7 @@ task cpu_read;
 endtask
 
 task cpu_write;
-  input  [25:1]  a;
+  input  [27:1]  a;
   input  [15:0]  d;
   input  [ 1:0]  bs;                              // {upper, lower}, active high
   output integer c;
@@ -212,7 +212,7 @@ endtask
 // pairing leaves the controller holding half a longword.  The wrapper never
 // sends a unit that would straddle a line (the case longword_en used to mask).
 task cpu_write32;
-  input  [25:1]  a;
+  input  [27:1]  a;
   input  [15:0]  w0;
   input  [15:0]  w1;
   output integer c;
@@ -236,7 +236,7 @@ endtask
 // read three other lines in the same cache set (same byte address [11:4],
 // different tag) so both ways and the L0 cacheline are displaced.
 task evict;
-  input [25:1] a;
+  input [27:1] a;
   integer      e;
   reg   [15:0] dd;
   integer      cc;
@@ -248,7 +248,7 @@ endtask
 
 // check one word against the reference model
 task chk_word;
-  input [25:1]  a;
+  input [27:1]  a;
   input         ir;
   input [8*20:1] what;
   begin
@@ -480,7 +480,7 @@ initial begin
   // everything the reference model says must also be in the memory itself
   errs = 0;
   for (i = 0; i < NW; i = i + 8) begin
-    stub.peek({6'd0, {(WBASE + i), 1'b0}} & 32'hFFFF_FFF0, line);
+    stub.peek({4'd0, {(WBASE + i), 1'b0}} & 32'hFFFF_FFF0, line);
     for (j = 0; j < 8; j = j + 1)
       if (line[16*j +: 16] !== ref_mem[i + j]) begin
         errs = errs + 1;
@@ -490,6 +490,24 @@ initial begin
       end
   end
   record("(h) memory contents match the reference model (backdoor)", errs);
+
+  // ---------------------------------------------------------- 256 MB board
+  // Two words 128 MB apart differ only in address bit 27, the top bit of the
+  // 256 MB board: in the cache tag (cpu_cache_new AW = 28) and in the DDR3
+  // line address.  Neither may alias the other.
+  errs = 0;
+  cpu_write(WBASE, 16'hA5A5, 2'b11, cyc);
+  cpu_write(WBASE | (27'd1 << 26), 16'h5A5A, 2'b11, cyc);
+  cpu_read(WBASE, 1'b0, rd, cyc);
+  if (rd !== 16'hA5A5) begin errs = errs + 1; $display("  bit 27 alias: low word -> %h", rd); end
+  cpu_read(WBASE | (27'd1 << 26), 1'b0, rd, cyc);
+  if (rd !== 16'h5A5A) begin errs = errs + 1; $display("  bit 27 alias: high word -> %h", rd); end
+  evict(WBASE); evict(WBASE | (27'd1 << 26));
+  stub.peek(BASE | 32'h0800_0000, line);
+  if (line[15:0] !== 16'h5A5A) begin errs = errs + 1; $display("  bit 27 alias: DDR3 high line -> %h", line[15:0]); end
+  stub.peek(BASE, line);
+  if (line[15:0] !== 16'hA5A5) begin errs = errs + 1; $display("  bit 27 alias: DDR3 low line -> %h", line[15:0]); end
+  record("(j) 256 MB: addresses 128 MB apart do not alias (cache tag, DDR3 line)", errs);
 
   record("(i) island port protocol: alignment, stability, one in flight", proto_errs);
 

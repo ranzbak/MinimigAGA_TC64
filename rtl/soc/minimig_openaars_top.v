@@ -25,11 +25,10 @@ module minimig_openaars_top #(
   parameter HAVEDDR3 = 1,
   parameter Z3RAM3_FORCE_OFF = 0, // diagnostic-only: see minimig_virtual_top.v
   // Size of the third Zorro-III board -- the DDR3 fast RAM board when
-  // HAVEDDR3 -- as log2 of its byte size: 24 = 16 MB, 25 = 32 MB, 26 = 64 MB.
-  // Changing it means changing the size the autoconfig ROM advertises too
-  // (rtl/minimig/minimig_autoconfig_rom.v); see
+  // HAVEDDR3 -- as log2 of its byte size: 24 = 16 MB .. 28 = 256 MB (the DDR3
+  // path's width).  The autoconfig ROM follows it; see
   // findings/ddr3/z3ram3-on-ddr3-plan.md.
-  parameter Z3RAM3_SIZE_LOG2 = 24,
+  parameter Z3RAM3_SIZE_LOG2 = 28,
   parameter AP040_HAS_MMU = 1,
   parameter AP040_HAS_FPU = 1,
   parameter AP040_ENABLE_CACHE = 1,

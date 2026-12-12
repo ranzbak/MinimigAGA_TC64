@@ -36,7 +36,7 @@
 // synopsys translate_off
 `timescale 1 ps / 1 ps
 // synopsys translate_on
-module dpram_256x32 (
+module dpram_256x32 #(parameter W = 32) (
 	address_a,
 	address_b,
 	clock,
@@ -50,12 +50,12 @@ module dpram_256x32 (
 	input	[7:0]  address_a;
 	input	[7:0]  address_b;
 	input	  clock;
-	input	[31:0]  data_a;
-	input	[31:0]  data_b;
+	input	[W-1:0]  data_a;
+	input	[W-1:0]  data_b;
 	input	  wren_a;
 	input	  wren_b;
-	output	[31:0]  q_a;
-	output	[31:0]  q_b;
+	output	[W-1:0]  q_a;
+	output	[W-1:0]  q_b;
 `ifndef ALTERA_RESERVED_QIS
 // synopsys translate_off
 `endif
@@ -66,10 +66,10 @@ module dpram_256x32 (
 // synopsys translate_on
 `endif
 
-	wire [31:0] sub_wire0;
-	wire [31:0] sub_wire1;
-	wire [31:0] q_a = sub_wire0[31:0];
-	wire [31:0] q_b = sub_wire1[31:0];
+	wire [W-1:0] sub_wire0;
+	wire [W-1:0] sub_wire1;
+	wire [W-1:0] q_a = sub_wire0;
+	wire [W-1:0] q_b = sub_wire1;
 
 `ifdef MINIMIG_ALTERA
 	altsyncram	altsyncram_component (
@@ -118,8 +118,8 @@ module dpram_256x32 (
 		altsyncram_component.read_during_write_mode_port_b = "OLD_DATA",
 		altsyncram_component.widthad_a = 8,
 		altsyncram_component.widthad_b = 8,
-		altsyncram_component.width_a = 32,
-		altsyncram_component.width_b = 32,
+		altsyncram_component.width_a = W,
+		altsyncram_component.width_b = W,
 		altsyncram_component.width_byteena_a = 1,
 		altsyncram_component.width_byteena_b = 1,
 		altsyncram_component.wrcontrol_wraddress_reg_b = "CLOCK0";
@@ -130,7 +130,7 @@ module dpram_256x32 (
 bytewrite_tdp_ram_rf #(
 	.NUM_COL(1),
 	.ADDR_WIDTH(8),
-	.COL_WIDTH(32)
+	.COL_WIDTH(W)
 ) dpram_256x32_inf (
 	.clkA(clock),           
     .clkB(clock),           

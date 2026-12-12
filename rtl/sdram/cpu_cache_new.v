@@ -10,7 +10,13 @@
 
 // AMR - adjust for 8-word bursts.
 
-module cpu_cache_new (
+module cpu_cache_new #(
+  // Address width in bits: 26 = 64 MB (the SDRAM), 28 = 256 MB (the DDR3
+  // board).  The tag is address bits AW-1..12, and the tag RAM word is
+  // {lru, valid0, valid1, spare, tag1, tag0}, so it is 2*(AW-12)+4 bits wide:
+  // 32 at the default.
+  parameter AW = 26
+) (
   // system
   input  wire           clk, // clock
   input  wire           rst, // cache reset
@@ -40,7 +46,7 @@ module cpu_cache_new (
   input  wire           cpu_req,
   input  wire           cpu_we, // cpu write
   input  wire           cpu_ir, // cpu instruction read (selects the I ways)
-  input  wire [ 26-1:1] cpu_wadr,
+  input  wire [ AW-1:1] cpu_wadr,
   input  wire [  4-1:0] cpu_bs,
   input  wire [ 32-1:0] cpu_wdat,
   output reg  [ 32-1:0] cpu_rdat,
@@ -56,14 +62,14 @@ module cpu_cache_new (
   input  wire [ 16-1:0] sdr_dat_r, // sdram read data
   output reg            sdr_read_req, // sdram read request from cache
   input  wire           sdr_read_ack, // sdram read acknowledge to cache
-  output reg  [ 26-1:1] sdr_adr, // sdram address
+  output reg  [ AW-1:1] sdr_adr, // sdram address
   output reg  [ 32-1:0] sdr_dat_w, // sdram write data
   output reg  [  4-1:0] sdr_dqm_w, // sdram write byte selects (active low)
   output reg            sdr_write_req, // sdram write request from cache
   input  wire           sdr_write_ack, // sdram write acknowledge to cache
   // snoop
   input  wire           snoop_act, // snoop act (write only - just update existing data in cache)
-  input  wire [ 26-1:0] snoop_adr, // chip address
+  input  wire [ AW-1:0] snoop_adr, // chip address
   input  wire [ 32-1:0] snoop_dat_w, // snoop write data
   input  wire [  4-1:0] snoop_bs // snoop byte selects
 );
@@ -95,11 +101,12 @@ module cpu_cache_new (
   reg           cpu_sm_dram1_we;
   reg  [ 4-1:0] cpu_sm_bs;
   reg  [32-1:0] cpu_sm_mem_dat_w;
-  reg  [32-1:0] cpu_sm_tag_dat_w;
+  localparam TW = AW - 12;    // tag width
+  localparam RW = 2*TW + 4;   // tag RAM word
+  reg  [RW-1:0] cpu_sm_tag_dat_w;
   reg           cpu_sm_id;
   reg           cpu_sm_ilru;
   reg           cpu_sm_dlru;
-  reg  [14-1:0] sdr_sm_tag_adr;
   reg  [10-1:0] sdr_sm_adr;
   reg           sdr_sm_itag_we;
   reg           sdr_sm_dtag_we;
@@ -109,7 +116,7 @@ module cpu_cache_new (
   reg           sdr_sm_dram1_we;
   reg  [ 4-1:0] sdr_sm_bs;
   reg  [32-1:0] sdr_sm_mem_dat_w;
-  reg  [32-1:0] sdr_sm_tag_dat_w;
+  reg  [RW-1:0] sdr_sm_tag_dat_w;
   reg           sdr_sm_id;
   reg           sdr_sm_ilru;
   reg           sdr_sm_dlru;
@@ -128,11 +135,11 @@ module cpu_cache_new (
   wire [ 3-1:0] cpu_adr_blk_ptr_prev = {cpu_adr_blk_ptr[2:1] - 1'd1, 1'b0};
   wire [ 3-1:0] cpu_adr_blk;
   wire [ 8-1:0] cpu_adr_idx;
-  wire [14-1:0] cpu_adr_tag;
+  wire [TW-1:0] cpu_adr_tag;
   // cache line cache
   reg   [8-1:0] cpu_cacheline_lo[0:7];
   reg   [8-1:0] cpu_cacheline_hi[0:7];
-  reg  [26-1:4] cpu_cacheline_adr;
+  reg  [AW-1:4] cpu_cacheline_adr;
   wire          cpu_cacheline_valid;
   reg           cpu_cacheline_dirty;
   reg           cpu_cacheline_match;
@@ -184,12 +191,12 @@ module cpu_cache_new (
   // itram
   wire [ 8-1:0] itram_cpu_adr;
   wire          itram_cpu_we;
-  wire [32-1:0] itram_cpu_dat_w;
-  wire [32-1:0] itram_cpu_dat_r;
+  wire [RW-1:0] itram_cpu_dat_w;
+  wire [RW-1:0] itram_cpu_dat_r;
   wire [ 8-1:0] itram_sdr_adr;
   wire          itram_sdr_we;
-  wire [32-1:0] itram_sdr_dat_w;
-  wire [32-1:0] itram_sdr_dat_r;
+  wire [RW-1:0] itram_sdr_dat_w;
+  wire [RW-1:0] itram_sdr_dat_r;
   wire          itag0_match;
   wire          itag1_match;
   wire          itag_hit;
@@ -205,12 +212,12 @@ module cpu_cache_new (
   // dtram
   wire [ 8-1:0] dtram_cpu_adr;
   wire          dtram_cpu_we;
-  wire [32-1:0] dtram_cpu_dat_w;
-  wire [32-1:0] dtram_cpu_dat_r;
+  wire [RW-1:0] dtram_cpu_dat_w;
+  wire [RW-1:0] dtram_cpu_dat_r;
   wire [ 8-1:0] dtram_sdr_adr;
   wire          dtram_sdr_we;
-  wire [32-1:0] dtram_sdr_dat_w;
-  wire [32-1:0] dtram_sdr_dat_r;
+  wire [RW-1:0] dtram_sdr_dat_w;
+  wire [RW-1:0] dtram_sdr_dat_r;
   wire          dtag0_match;
   wire          dtag1_match;
   wire          dtag_hit;
@@ -283,7 +290,7 @@ module cpu_cache_new (
   // bit k of the byte address the old cpu_adr carried: the slices are unchanged.
   assign cpu_adr_blk = cpu_wadr[3:1]; // cache block address (inside cache row), 3 bits for 8x16 rows
   assign cpu_adr_idx = cpu_wadr[11:4]; // cache row address, 8 bits
-  assign cpu_adr_tag = cpu_wadr[25:12]; // tag, 14 bits
+  assign cpu_adr_tag = cpu_wadr[AW-1:12]; // tag, TW bits
 
   // The unit's two words.  cpu_blk_b never wraps out of the line: the wrapper
   // splits a request that would cross one, so cpu_bs[1:0] != 0 implies
@@ -292,7 +299,7 @@ module cpu_cache_new (
   wire [3-1:0] cpu_blk_b = cpu_wadr[3:1] + 3'd1;
   wire         cpu_two   = |cpu_bs[1:0];   // a two-word unit
 
-  always @(posedge clk) cpu_cacheline_match <= cpu_wadr[25:4] == cpu_cacheline_adr && !cpu_cacheline_dirty;
+  always @(posedge clk) cpu_cacheline_match <= cpu_wadr[AW-1:4] == cpu_cacheline_adr && !cpu_cacheline_dirty;
   assign cpu_cacheline_valid = cpu_cacheline_match && (cpu_sm_state == CPU_SM_IDLE) && !cpu_we && !cache_inhibit;
   // ACKNOWLEDGE ONLY WHILE A REQUEST IS UP.  The old port drove cpu_ack from a
   // registered compare of the LIVE address, so it answered before the select
@@ -314,8 +321,8 @@ module cpu_cache_new (
   // came back as the SSP), then a block pointer from the old address.
 `ifdef SOC_SIM
   reg         chk_req_d = 1'b0;
-  reg [62:0]  chk_fld_d = 63'd0;
-  wire [62:0] chk_fld   = {cpu_we, cpu_ir, cpu_wadr, cpu_bs, cpu_wdat};
+  reg [AW+36:0]  chk_fld_d = 0;
+  wire [AW+36:0] chk_fld   = {cpu_we, cpu_ir, cpu_wadr, cpu_bs, cpu_wdat};
   always @(posedge clk) begin
     if (!rst && cpu_req && !chk_req_d && chk_fld !== chk_fld_d)
       $display("ERROR: cpu_cache_new: unit port fields changed on the edge cpu_req rose (t = %t)", $time);
@@ -391,7 +398,7 @@ module cpu_cache_new (
                 // ONE write-buffer request for the whole unit.  sdram_ctrl
                 // writes sdr_dat_w[15:0] at sdr_adr and [31:16] at sdr_adr+1,
                 // so the low half carries word A; dqm is active low.
-                sdr_adr   <= #1 cpu_wadr[25:1];
+                sdr_adr   <= #1 cpu_wadr[AW-1:1];
                 sdr_dqm_w <= #1 ~{cpu_bs[1:0], cpu_bs[3:2]};
                 sdr_dat_w <= #1 {cpu_wdat[15:0], cpu_wdat[31:16]};
                 sdr_write_req <= #1 1'b1;
@@ -451,7 +458,7 @@ module cpu_cache_new (
           if (!cpu_req) cpu_sm_state <= #1 CPU_SM_IDLE;
         end
         CPU_SM_READ : begin
-          cpu_cacheline_adr <= #1 cpu_wadr[25:4];
+          cpu_cacheline_adr <= #1 cpu_wadr[AW-1:4];
           cpu_cacheline_cnt <= #1 cpu_cacheline_cnt + 1'b1;
           // Early ack, one beat later for a two-word unit: each beat copies one
           // 32-bit way entry (two words) into the buffer, so word A+2 can still
@@ -468,7 +475,7 @@ module cpu_cache_new (
           if (cc_en && itag0_match && itag0_valid) begin
             // data is already in instruction cache way 0
             cpu_sm_itag_we <= #1 (cpu_cacheline_cnt == 2'b00); // update at the first cycle only
-            cpu_sm_tag_dat_w <= #1 {1'b0, itram_cpu_dat_r[30:0]};
+            cpu_sm_tag_dat_w <= #1 {1'b0, itram_cpu_dat_r[RW-2:0]};
             cpu_cacheline_lo[{cpu_adr_blk_ptr_prev[2:1], 1'b0}] <= #1 idram0_cpu_dat_r[ 7: 0];
             cpu_cacheline_hi[{cpu_adr_blk_ptr_prev[2:1], 1'b0}] <= #1 idram0_cpu_dat_r[15: 8];
             cpu_cacheline_lo[{cpu_adr_blk_ptr_prev[2:1], 1'b1}] <= #1 idram0_cpu_dat_r[23:16];
@@ -476,7 +483,7 @@ module cpu_cache_new (
           end else if (cc_en && itag1_match && itag1_valid) begin
             // data is already in instruction cache way 1
             cpu_sm_itag_we <= #1 (cpu_cacheline_cnt == 2'b00); // update at the first cycle only
-            cpu_sm_tag_dat_w <= #1 {1'b1, itram_cpu_dat_r[30:0]};
+            cpu_sm_tag_dat_w <= #1 {1'b1, itram_cpu_dat_r[RW-2:0]};
             cpu_cacheline_lo[{cpu_adr_blk_ptr_prev[2:1], 1'b0}] <= #1 idram1_cpu_dat_r[ 7: 0];
             cpu_cacheline_hi[{cpu_adr_blk_ptr_prev[2:1], 1'b0}] <= #1 idram1_cpu_dat_r[15: 8];
             cpu_cacheline_lo[{cpu_adr_blk_ptr_prev[2:1], 1'b1}] <= #1 idram1_cpu_dat_r[23:16];
@@ -484,7 +491,7 @@ module cpu_cache_new (
           end else if (cc_en && dtag0_match && dtag0_valid) begin
             // data is already in data cache way 0
             cpu_sm_dtag_we <= #1 (cpu_cacheline_cnt == 2'b00); // update at the first cycle only
-            cpu_sm_tag_dat_w <= #1 {1'b0, dtram_cpu_dat_r[30:0]};
+            cpu_sm_tag_dat_w <= #1 {1'b0, dtram_cpu_dat_r[RW-2:0]};
             cpu_cacheline_lo[{cpu_adr_blk_ptr_prev[2:1], 1'b0}] <= #1 ddram0_cpu_dat_r[ 7: 0];
             cpu_cacheline_hi[{cpu_adr_blk_ptr_prev[2:1], 1'b0}] <= #1 ddram0_cpu_dat_r[15: 8];
             cpu_cacheline_lo[{cpu_adr_blk_ptr_prev[2:1], 1'b1}] <= #1 ddram0_cpu_dat_r[23:16];
@@ -492,7 +499,7 @@ module cpu_cache_new (
           end else if (cc_en && dtag1_match && dtag1_valid) begin
             // data is already in data cache way 1
             cpu_sm_dtag_we <= #1 (cpu_cacheline_cnt == 2'b00); // update at the first cycle only
-            cpu_sm_tag_dat_w <= #1 {1'b1, dtram_cpu_dat_r[30:0]};
+            cpu_sm_tag_dat_w <= #1 {1'b1, dtram_cpu_dat_r[RW-2:0]};
             cpu_cacheline_lo[{cpu_adr_blk_ptr_prev[2:1], 1'b0}] <= #1 ddram1_cpu_dat_r[ 7: 0];
             cpu_cacheline_hi[{cpu_adr_blk_ptr_prev[2:1], 1'b0}] <= #1 ddram1_cpu_dat_r[15: 8];
             cpu_cacheline_lo[{cpu_adr_blk_ptr_prev[2:1], 1'b1}] <= #1 ddram1_cpu_dat_r[23:16];
@@ -541,21 +548,21 @@ module cpu_cache_new (
               cpu_cacheline_dirty <= #1 1'b1; //invalidate
               cpu_sm_state <= #1 CPU_SM_FILLW;
             end else begin
-              cpu_cacheline_adr <= #1 cpu_wadr[25:4];
+              cpu_cacheline_adr <= #1 cpu_wadr[AW-1:4];
               cpu_cacheline_dirty <= #1 1'b0;
 
               // update tag ram
               if (cpu_ir) begin
                 if (itag_lru) begin
-                  cpu_sm_tag_dat_w <= #1 {1'b0, 1'b1, itram_cpu_dat_r[29], 1'b0, itram_cpu_dat_r[27:14], cpu_adr_tag}; // Removed zero bit
+                  cpu_sm_tag_dat_w <= #1 {1'b0, 1'b1, itram_cpu_dat_r[RW-3], 1'b0, itram_cpu_dat_r[2*TW-1:TW], cpu_adr_tag}; // Removed zero bit
                 end else begin
-                  cpu_sm_tag_dat_w <= #1 {1'b1, itram_cpu_dat_r[30], 1'b1, 1'b0, cpu_adr_tag, itram_cpu_dat_r[13: 0]}; // Removed zero bit
+                  cpu_sm_tag_dat_w <= #1 {1'b1, itram_cpu_dat_r[RW-2], 1'b1, 1'b0, cpu_adr_tag, itram_cpu_dat_r[TW-1:0]}; // Removed zero bit
                 end
               end else begin
                 if (dtag_lru) begin
-                  cpu_sm_tag_dat_w <= #1 {1'b0, 1'b1, dtram_cpu_dat_r[29], 1'b0, dtram_cpu_dat_r[27:14], cpu_adr_tag}; // Removed zero bit
+                  cpu_sm_tag_dat_w <= #1 {1'b0, 1'b1, dtram_cpu_dat_r[RW-3], 1'b0, dtram_cpu_dat_r[2*TW-1:TW], cpu_adr_tag}; // Removed zero bit
                 end else begin
-                  cpu_sm_tag_dat_w <= #1 {1'b1, dtram_cpu_dat_r[30], 1'b1, 1'b0, cpu_adr_tag, dtram_cpu_dat_r[13: 0]}; // Removed zero bit
+                  cpu_sm_tag_dat_w <= #1 {1'b1, dtram_cpu_dat_r[RW-2], 1'b1, 1'b0, cpu_adr_tag, dtram_cpu_dat_r[TW-1:0]}; // Removed zero bit
                 end
               end
               cpu_sm_itag_we <= #1  cpu_ir;
@@ -705,7 +712,7 @@ module cpu_cache_new (
           // prepare to clear cache
           cache_init_done <= #1 1'b0;
           sdr_sm_adr <= #1 10'd0;
-          sdr_sm_tag_dat_w <= #1 32'd0;
+          sdr_sm_tag_dat_w <= #1 {RW{1'b0}};
           sdr_sm_itag_we <= #1 1'b1;
           sdr_sm_dtag_we <= #1 1'b1;
           sdr_sm_state <= #1 SDR_SM_INIT1;
@@ -761,28 +768,28 @@ module cpu_cache_new (
   assign itram_cpu_adr    = cpu_adr_idx;
   assign itram_cpu_we     = cpu_sm_itag_we;
   assign itram_cpu_dat_w  = cpu_sm_tag_dat_w;
-  assign itag0_match      = (cpu_adr_tag == itram_cpu_dat_r[13:0]);
-  assign itag1_match      = (cpu_adr_tag == itram_cpu_dat_r[27:14]);
+  assign itag0_match      = (cpu_adr_tag == itram_cpu_dat_r[TW-1:0]);
+  assign itag1_match      = (cpu_adr_tag == itram_cpu_dat_r[2*TW-1:TW]);
   assign itag_hit         = itag0_match || itag1_match;
-  assign itag_lru         = itram_cpu_dat_r[31];
-  assign itag0_valid      = itram_cpu_dat_r[30];
-  assign itag1_valid      = itram_cpu_dat_r[29];
+  assign itag_lru         = itram_cpu_dat_r[RW-1];
+  assign itag0_valid      = itram_cpu_dat_r[RW-2];
+  assign itag1_valid      = itram_cpu_dat_r[RW-3];
   assign itram_sdr_adr    = sdr_sm_adr[9:2];
   assign itram_sdr_we     = sdr_sm_itag_we;
   assign itram_sdr_dat_w  = sdr_sm_tag_dat_w;
-  assign sdr_itag0_match  = (snoop_adr[25:12] == itram_sdr_dat_r[13:0]);
-  assign sdr_itag1_match  = (snoop_adr[25:12] == itram_sdr_dat_r[27:14]);
+  assign sdr_itag0_match  = (snoop_adr[AW-1:12] == itram_sdr_dat_r[TW-1:0]);
+  assign sdr_itag1_match  = (snoop_adr[AW-1:12] == itram_sdr_dat_r[2*TW-1:TW]);
   assign sdr_itag_hit     = sdr_itag0_match || sdr_itag1_match;
-  assign sdr_itag_lru     = itram_sdr_dat_r[31];
-  assign sdr_itag0_valid  = itram_sdr_dat_r[30];
-  assign sdr_itag1_valid  = itram_sdr_dat_r[29];
+  assign sdr_itag_lru     = itram_sdr_dat_r[RW-1];
+  assign sdr_itag0_valid  = itram_sdr_dat_r[RW-2];
+  assign sdr_itag1_valid  = itram_sdr_dat_r[RW-3];
 
 `ifdef SOC_SIM
 dpram_inf_256x32
 `else
 dpram_256x32
 `endif
-itram (
+#(.W(RW)) itram (
     .clock      (clk              ),
     .address_a  (itram_cpu_adr    ),
     .wren_a     (itram_cpu_we     ),
@@ -859,28 +866,28 @@ idram1 (
   assign dtram_cpu_adr    = cpu_adr_idx;
   assign dtram_cpu_we     = cpu_sm_dtag_we;
   assign dtram_cpu_dat_w  = cpu_sm_tag_dat_w;
-  assign dtag0_match      = (cpu_adr_tag == dtram_cpu_dat_r[13:0]);
-  assign dtag1_match      = (cpu_adr_tag == dtram_cpu_dat_r[27:14]);
+  assign dtag0_match      = (cpu_adr_tag == dtram_cpu_dat_r[TW-1:0]);
+  assign dtag1_match      = (cpu_adr_tag == dtram_cpu_dat_r[2*TW-1:TW]);
   assign dtag_hit         = dtag0_match || dtag1_match;
-  assign dtag_lru         = dtram_cpu_dat_r[31];
-  assign dtag0_valid      = dtram_cpu_dat_r[30];
-  assign dtag1_valid      = dtram_cpu_dat_r[29];
+  assign dtag_lru         = dtram_cpu_dat_r[RW-1];
+  assign dtag0_valid      = dtram_cpu_dat_r[RW-2];
+  assign dtag1_valid      = dtram_cpu_dat_r[RW-3];
   assign dtram_sdr_adr    = sdr_sm_adr[9:2];
   assign dtram_sdr_we     = sdr_sm_dtag_we;
   assign dtram_sdr_dat_w  = sdr_sm_tag_dat_w;
-  assign sdr_dtag0_match  = (snoop_adr[25:12] == dtram_sdr_dat_r[13:0]);
-  assign sdr_dtag1_match  = (snoop_adr[25:12] == dtram_sdr_dat_r[27:14]);
+  assign sdr_dtag0_match  = (snoop_adr[AW-1:12] == dtram_sdr_dat_r[TW-1:0]);
+  assign sdr_dtag1_match  = (snoop_adr[AW-1:12] == dtram_sdr_dat_r[2*TW-1:TW]);
   assign sdr_dtag_hit     = sdr_dtag0_match || sdr_dtag1_match;
-  assign sdr_dtag_lru     = dtram_sdr_dat_r[31];
-  assign sdr_dtag0_valid  = dtram_sdr_dat_r[30];
-  assign sdr_dtag1_valid  = dtram_sdr_dat_r[29];
+  assign sdr_dtag_lru     = dtram_sdr_dat_r[RW-1];
+  assign sdr_dtag0_valid  = dtram_sdr_dat_r[RW-2];
+  assign sdr_dtag1_valid  = dtram_sdr_dat_r[RW-3];
 
 `ifdef SOC_SIM
 dpram_inf_256x32
 `else
 dpram_256x32
 `endif
-dtram (
+#(.W(RW)) dtram (
     .clock      (clk              ),
     .address_a  (dtram_cpu_adr    ),
     .wren_a     (dtram_cpu_we     ),

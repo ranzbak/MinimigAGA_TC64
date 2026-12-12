@@ -110,7 +110,7 @@ module autoconfig_tb;
     .address_in(address), .data_out(dout0), .data_in(data_in),
     .rd(rd), .hwr(hwr), .lwr(lwr), .sel(sel0),
     .slowram_config(slowram_config), .fastram_config(fastram_config),
-    .m68020(m68020), .ram_64meg(ram_64meg),
+    .m68020(m68020), .ram_64meg(ram_64meg), .ddr3_only(1'b0),
     .board_configured(bcfg0), .board_shutup(bshut0),
     .toccata_base_addr(tocc0), .z3ram3_base(z3b0), .autoconfig_done(done0));
 
@@ -119,18 +119,18 @@ module autoconfig_tb;
     .address_in(address), .data_out(dout1), .data_in(data_in),
     .rd(rd), .hwr(hwr), .lwr(lwr), .sel(sel1),
     .slowram_config(slowram_config), .fastram_config(fastram_config),
-    .m68020(m68020), .ram_64meg(ram_64meg),
+    .m68020(m68020), .ram_64meg(ram_64meg), .ddr3_only(1'b0),
     .board_configured(bcfg1), .board_shutup(bshut1),
     .toccata_base_addr(tocc1), .z3ram3_base(z3b1), .autoconfig_done(done1));
 
-  // The third ZIII board is the DDR3 fast RAM board: 16 MB, and the size
+  // The third ZIII board is the DDR3 fast RAM board: 256 MB, and the size
   // nibble is not rewritten by the first ZIII board's handler.
-  minimig_autoconfig #(.TOCCATA_SND(1'b1), .Z3RAM3(1'b1), .Z3RAM3_DDR3(1'b1)) dut_z3ram3_ddr3 (
+  minimig_autoconfig #(.TOCCATA_SND(1'b1), .Z3RAM3(1'b1), .Z3RAM3_DDR3(1'b1), .Z3RAM3_DDR3_LOG2(28)) dut_z3ram3_ddr3 (
     .clk(clk), .clk7_en(clk7_en), .reset(reset),
     .address_in(address), .data_out(dout2), .data_in(data_in),
     .rd(rd), .hwr(hwr), .lwr(lwr), .sel(sel2),
     .slowram_config(slowram_config), .fastram_config(fastram_config),
-    .m68020(m68020), .ram_64meg(ram_64meg),
+    .m68020(m68020), .ram_64meg(ram_64meg), .ddr3_only(1'b0),
     .board_configured(bcfg2), .board_shutup(bshut2),
     .toccata_base_addr(tocc2), .z3ram3_base(z3b2), .autoconfig_done(done2));
 
@@ -738,8 +738,8 @@ module autoconfig_tb;
             // what slowram_config decides and what the first ZIII board's
             // handler writes into the size nibble.
             if (z3) begin
-              exp_size  = 64'h1000000;
-              exp_lsize = 64'h1000000;
+              exp_size  = 64'h10000000;  // 256 MB, Z3RAM3_DDR3_LOG2 = 28
+              exp_lsize = 64'h10000000;
             end else begin
               exp_size  = 64'h400000;
               exp_lsize = (sr != 0) ? 64'h200000 : 64'h400000;
@@ -757,7 +757,9 @@ module autoconfig_tb;
               s_verdict = $sformatf("FAIL: linked %s, expected %s",
                                     hsize(z3ram3_alloc_lsize), hsize(exp_lsize));
               z3b_bad = z3b_bad + 1;
-            end else if (z3ram3_alloc_base[23:0] != 24'd0) begin
+            end else if ((z3ram3_alloc_base & ((z3 ? exp_size : 64'h1000000) - 1)) != 0) begin
+              // the DDR3 board: TG68K.vhd compares A31..log2(size), so the
+              // base must be aligned to the board's own size
               // z3ram3_base carries A31-A24 only, so TG68K.vhd can only
               // compare on a 16 MB boundary.  Every ZIII base the OS hands
               // out is 16 MB aligned, which is what makes that enough -- but

@@ -760,7 +760,7 @@ wire [25:1] ram_wadr;
 wire [ 3:0] ram_bs;
 wire [31:0] ram_wdat, ram_rdat;
 wire        ddr_req, ddr_we, ddr_ir, ddr_ack, ddr_hit;
-wire [25:1] ddr_wadr;
+wire [27:1] ddr_wadr;  // TG68K's DDR3 port is 28 bits (256 MB board)
 wire [ 3:0] ddr_bs;
 wire [31:0] ddr_wdat, ddr_rdat;
 wire        tg68_ddrready;
@@ -1420,7 +1420,7 @@ end
 // which checks the latched base against what the OS assigned.
 integer ddr_decode_errs = 0;
 always @(posedge clk) begin
-  if (tg68_rst && ddr_req && ddr_wadr[25:24] !== 2'b00) begin
+  if (tg68_rst && ddr_req && ddr_wadr[27:24] !== 4'b0000) begin
     if (ddr_decode_errs < 20)
       $display("FAIL: ddr_wadr %07x has base bits set; expected an offset inside a 16 MB board",
                {ddr_wadr, 1'b0});
@@ -1434,12 +1434,12 @@ always @(posedge clk) begin
   if (trace_on && tg68_rst) begin
     if (!ddrreq_d && ddr_req && tr_cpu < TRMAX) begin
       $display("TRACE CPU  %t req  adr=%08x we=%b ir=%b bs=%b wdat=%08x",
-               $time, {6'd0, ddr_wadr, 1'b0}, ddr_we, ddr_ir, ddr_bs, ddr_wdat);
+               $time, {4'd0, ddr_wadr, 1'b0}, ddr_we, ddr_ir, ddr_bs, ddr_wdat);
       tr_cpu = tr_cpu + 1;
     end
     if (!ddrack_d && ddr_ack && tr_ack < TRMAX) begin
       $display("TRACE CPU  %t ack  adr=%08x we=%b rdat=%08x",
-               $time, {6'd0, ddr_wadr, 1'b0}, ddr_we, ddr_rdat);
+               $time, {4'd0, ddr_wadr, 1'b0}, ddr_we, ddr_rdat);
       tr_ack = tr_ack + 1;
     end
   end
@@ -1470,9 +1470,10 @@ end
 integer    port_hold_errs = 0;
 integer    port_ack_errs  = 0;
 reg        ramreq_d = 1'b0, ddrreq_c = 1'b0;
-reg [66:0] ramfld_d, ddrfld_d;
+reg [66:0] ramfld_d;
+reg [67:0] ddrfld_d;
 wire [66:0] ramfld = {ram_we, ram_ir, ram_wadr, ram_bs, ram_wdat, 3'b000};
-wire [66:0] ddrfld = {ddr_we, ddr_ir, ddr_wadr, ddr_bs, ddr_wdat, 3'b000};
+wire [67:0] ddrfld = {ddr_we, ddr_ir, ddr_wadr, ddr_bs, ddr_wdat, 3'b000};
 
 always @(posedge clk) begin
   if (tg68_rst && sdctl_rst) begin

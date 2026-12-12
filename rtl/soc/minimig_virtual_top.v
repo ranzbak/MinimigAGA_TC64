@@ -37,9 +37,9 @@ module minimig_virtual_top #(
     // findings/ddr3/design.md; the island itself lives in minimig_openaars_top.v.
     parameter haveddr3 = 1,
     parameter Z3RAM3_FORCE_OFF = 0, // diagnostic-only: force the 3rd ZIII board out of the autoconfig chain
-    // Size of the 3rd ZIII board, log2 of its byte size: 24 = 16 MB, 25 = 32 MB,
-    // 26 = 64 MB.  Must match what the autoconfig ROM advertises for that board
-    // (rtl/minimig/minimig_autoconfig_rom.v, Z3RAM3_DDR3 entry).
+    // Size of the 3rd ZIII board, log2 of its byte size: 24 = 16 MB .. 28 =
+    // 256 MB (the DDR3 path's width).  The autoconfig ROM advertises the same
+    // size (passed down as Z3RAM3_DDR3_LOG2).
     parameter z3ram3_size_log2 = 24,
     parameter ap040_has_mmu = 1,
     parameter ap040_has_fpu = 1,
@@ -309,7 +309,7 @@ wire           tg68_ram_hit;   // line-buffer hit: skips the placement gate
 wire           tg68_ddr_req;
 wire           tg68_ddr_we;
 wire           tg68_ddr_ir;
-wire [ 26-1:1] tg68_ddr_wadr;
+wire [ 28-1:1] tg68_ddr_wadr;
 wire [  4-1:0] tg68_ddr_bs;
 wire [ 32-1:0] tg68_ddr_wdat;
 wire [ 32-1:0] tg68_ddr_rdat;
@@ -680,7 +680,7 @@ assign tg68_ram_wdat = 32'd0;
 assign tg68_ddr_req  = 1'b0;
 assign tg68_ddr_we   = 1'b0;
 assign tg68_ddr_ir   = 1'b0;
-assign tg68_ddr_wadr = 25'd0;
+assign tg68_ddr_wadr = 27'd0;
 assign tg68_ddr_bs   = 4'd0;
 assign tg68_ddr_wdat = 32'd0;
 assign tg68_host_addr = 8'd0;
@@ -1086,7 +1086,7 @@ wire         ddr_ila_two = |tg68_ddr_bs[1:0];
 
 ila_fastram ila_fastram_i (
     .clk     (CLK_114                ),
-    .probe0  (tg68_ddr_wadr          ),
+    .probe0  (tg68_ddr_wadr[25:1]    ), // the ILA probe is 25 bits
     .probe1  (ddr_ila_st             ),
     .probe2  (ddr_ila_two            ),
     .probe3  (tg68_ddr_ir            ),
@@ -1269,6 +1269,7 @@ minimig #(
     // (findings/ddr3/z3ram3-on-ddr3-plan.md, supersedes design.md D8).
     .Z3RAM3(Z3RAM3_FORCE_OFF ? 1'b0 : 1'b1),
     .Z3RAM3_DDR3(haveddr3 ? 1'b1 : 1'b0),
+    .Z3RAM3_DDR3_LOG2(z3ram3_size_log2),
     // the SD card engine's Gayle side; clk_114 / clk_28 = 4 (amiga_clk)
     .SD_ENGINE(SD_ENGINE != 0 ? 1'b1 : 1'b0),
     .SD_CLK_RATIO(4)

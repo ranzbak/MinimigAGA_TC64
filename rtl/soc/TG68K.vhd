@@ -129,7 +129,8 @@ entity TG68K is
 		-- edge instead of on it.  Must match amiga_clk's CPU_CLK_DIVIDE / 10.
 		cpu_clk_ratio      : integer := 3;
 		-- Size of the third ZIII board, log2 of its byte size: 24 = 16 MB,
-		-- 25 = 32 MB, 26 = 64 MB.  It is the DDR3 board when haveddr3, and the
+		-- 25 = 32 MB, 26 = 64 MB, 27 = 128 MB, 28 = 256 MB (at most: the DDR3 path is
+		-- 28 address bits, ddr_wadr).  It is the DDR3 board when haveddr3, and the
 		-- board is size-aligned, so this also says how many address bits are
 		-- compared against the base the OS assigned and how many are offset
 		-- into the board.  Must agree with the size the autoconfig ROM
@@ -196,7 +197,7 @@ entity TG68K is
 		ddr_req         : out    std_logic;
 		ddr_we          : out    std_logic;
 		ddr_ir          : out    std_logic;
-		ddr_wadr        : out    std_logic_vector(25 downto 1);
+		ddr_wadr        : out    std_logic_vector(27 downto 1);  -- 256 MB
 		ddr_bs          : out    std_logic_vector(3 downto 0);
 		ddr_wdat        : out    std_logic_vector(31 downto 0);
 		ddr_rdat        : in     std_logic_vector(31 downto 0) := (others => '0');
@@ -469,10 +470,10 @@ ARCHITECTURE logic OF TG68K IS
 	SIGNAL sel_z3ram_sdram : std_logic; -- ZIII boards that still live on the SDRAM
 	-- Zero fill above the third board's offset, so that the DDR3 word address
 	-- is one concurrent assignment (two assignments to slices of ddraddr would
-	-- be two drivers).  A null range when z3ram3_size_log2 = 26, where the
-	-- board covers the whole 64 MB the backend can address and the map is the
+	-- be two drivers).  A null range when z3ram3_size_log2 = 28, where the
+	-- board covers the whole 256 MB the backend can address and the map is the
 	-- identity again; concatenating a null vector is legal and drops out.
-	CONSTANT ddr_zero_hi   : std_logic_vector(25 downto z3ram3_size_log2) := (others => '0');
+	CONSTANT ddr_zero_hi   : std_logic_vector(27 downto z3ram3_size_log2) := (others => '0');
 	SIGNAL sel_ddr         : std_logic;
 
 	-- Akiko registers
@@ -574,7 +575,7 @@ ARCHITECTURE logic OF TG68K IS
 
 	-- ap040_ram_seq, SDRAM (rs_) and DDR3 (rd_)
 	SIGNAL ramaddr    : std_logic_vector(25 downto 0);  -- mapped SDRAM address
-	SIGNAL ddraddr    : std_logic_vector(25 downto 0);  -- offset in board 3
+	SIGNAL ddraddr    : std_logic_vector(27 downto 0);  -- offset in board 3
 	SIGNAL rs_ack     : std_logic;
 	SIGNAL rs_rdata   : std_logic_vector(31 downto 0);
 	SIGNAL rd_ack     : std_logic;
@@ -1007,7 +1008,7 @@ BEGIN
 	-- The DDR3 address is the offset inside board 3, which the OS may have put
 	-- anywhere, so the base bits are dropped and what is left is zero-extended
 	-- (design.md D6, amended by findings/ddr3/z3ram3-on-ddr3-plan.md: identity
-	-- only when the board covers the whole 64 MB).  One assignment, so
+	-- only when the board covers the whole 256 MB).  One assignment, so
 	-- ddraddr has one driver.
 	ddraddr <= ddr_zero_hi & x_addr(z3ram3_size_log2 - 1 downto 0);
 
@@ -1017,6 +1018,7 @@ BEGIN
 		ddr_ack_q <= ddr_ack AND ddr_ready;
 
 		ram_seq_ddr : entity work.ap040_ram_seq
+			GENERIC MAP(aw => 28)
 			PORT MAP(
 				clk    => clk,
 				reset  => reset,

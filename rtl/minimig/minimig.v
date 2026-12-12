@@ -154,6 +154,7 @@ module minimig #(
   // That third board is the DDR3 fast RAM board (16 MB) rather than the
   // leftover SDRAM board; see findings/ddr3/z3ram3-on-ddr3-plan.md.
   parameter Z3RAM3_DDR3 = 1'b0,
+  parameter Z3RAM3_DDR3_LOG2 = 24, // its size, log2 of bytes (minimig_autoconfig_rom.v)
   // Which CPU core the SoC around this instance is built with, for the OSD to
   // read back: bit 0 AP68040 fitted, bit 1 selectable, bit 2 FPU, bit 3 MMU.
   parameter [7:0] CORE_CAPS = 8'h00,
@@ -1288,7 +1289,8 @@ wire [15:0] autoconfig_data_out;
 minimig_autoconfig #(
   .TOCCATA_SND(1'b1),
   .Z3RAM3(Z3RAM3),
-  .Z3RAM3_DDR3(Z3RAM3_DDR3)
+  .Z3RAM3_DDR3(Z3RAM3_DDR3),
+  .Z3RAM3_DDR3_LOG2(Z3RAM3_DDR3_LOG2)
 ) autoconfig (
   .clk(clk),
   .clk7_en(clk7_en),

@@ -16,7 +16,8 @@ module minimig_autoconfig #(
 	// z3ram3_base, because the decode in TG68K.vhd has to follow the OS
 	// rather than guess -- guessing is what broke this board before
 	// (findings/ddr3/z3ram3-on-ddr3-plan.md, supersedes design.md D8).
-	parameter Z3RAM3_DDR3 = 1'b0
+	parameter Z3RAM3_DDR3 = 1'b0,
+	parameter Z3RAM3_DDR3_LOG2 = 24  // the DDR3 board's size (Autoconfig_ROM)
 ) (
 	input clk,
 	input clk7_en,
@@ -101,7 +102,8 @@ assign roma_rd[8:6] = acdevice;
 assign data_out = sel ? {rom_q,12'hfff} : 16'h0000;
 
 Autoconfig_ROM #(
-	.Z3RAM3_DDR3(Z3RAM3_DDR3)
+	.Z3RAM3_DDR3(Z3RAM3_DDR3),
+	.Z3RAM3_DDR3_LOG2(Z3RAM3_DDR3_LOG2)
 ) acrom
 (
 	.clk(clk),

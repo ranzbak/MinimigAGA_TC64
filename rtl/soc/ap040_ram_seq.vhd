@@ -36,6 +36,9 @@ USE ieee.numeric_std.ALL;
 
 ENTITY ap040_ram_seq IS
 	GENERIC (
+		-- Width of addr in bits (26 = 64 MB, the SDRAM; the DDR3 board's
+		-- instance sets its own, TG68K.vhd ddr_aw).
+		aw : integer := 26;
 		-- Test hook, 0 in every build.  1 drops the 16-byte line limit, so
 		-- units are allowed to cross a line: sim/ram_seq's mutant mode sets
 		-- it and MUST fail.  A sweep that reports no failures either way is
@@ -50,7 +53,7 @@ ENTITY ap040_ram_seq IS
 		we       : IN  std_logic;
 		ir       : IN  std_logic;
 		size     : IN  std_logic_vector(1 downto 0);     -- 0 B, 1 W, 2 L
-		addr     : IN  std_logic_vector(25 downto 0);    -- MAPPED byte address
+		addr     : IN  std_logic_vector(aw-1 downto 0);    -- MAPPED byte address
 		wdata    : IN  std_logic_vector(31 downto 0);    -- right-aligned
 		ack      : OUT std_logic;                        -- level, until req drops
 		rdata    : OUT std_logic_vector(31 downto 0);    -- right-aligned
@@ -67,7 +70,7 @@ ENTITY ap040_ram_seq IS
 		u_req    : OUT std_logic;
 		u_we     : OUT std_logic;
 		u_ir     : OUT std_logic;
-		u_wadr   : OUT std_logic_vector(25 downto 1);
+		u_wadr   : OUT std_logic_vector(aw-1 downto 1);
 		u_bs     : OUT std_logic_vector(3 downto 0);
 		u_wdat   : OUT std_logic_vector(31 downto 0);
 		u_rdat   : IN  std_logic_vector(31 downto 0);
@@ -80,7 +83,7 @@ ARCHITECTURE rtl OF ap040_ram_seq IS
 	TYPE state_t IS (RS_IDLE, RS_LAUNCH, RS_WAIT, RS_GAP, RS_DONE);
 	SIGNAL st     : state_t;
 
-	SIGNAL cur    : unsigned(25 downto 0);      -- byte address of the next byte
+	SIGNAL cur    : unsigned(aw-1 downto 0);      -- byte address of the next byte
 	SIGNAL left   : unsigned(2 downto 0);       -- operand bytes still to move
 	SIGNAL pos    : unsigned(2 downto 0);       -- operand bytes already moved
 	SIGNAL wsh    : std_logic_vector(31 downto 0);  -- write operand, left-aligned
@@ -92,7 +95,7 @@ ARCHITECTURE rtl OF ap040_ram_seq IS
 	SIGNAL u_req_r  : std_logic;
 	SIGNAL u_we_r   : std_logic;
 	SIGNAL u_ir_r   : std_logic;
-	SIGNAL u_wadr_r : std_logic_vector(25 downto 1);
+	SIGNAL u_wadr_r : std_logic_vector(aw-1 downto 1);
 	SIGNAL u_bs_r   : std_logic_vector(3 downto 0);
 	SIGNAL u_wdat_r : std_logic_vector(31 downto 0);
 
@@ -153,7 +156,7 @@ BEGIN
 		-- the first unit's shape, straight from the inputs: RS_IDLE presents it
 		-- in the same edge that latches the access, so the setup cycle IS the
 		-- latch cycle (Stage E2 Task 5a, -1 clk per access)
-		VARIABLE a_v    : unsigned(25 downto 0);
+		VARIABLE a_v    : unsigned(aw-1 downto 0);
 		VARIABLE w_v    : std_logic_vector(31 downto 0);
 		VARIABLE p0_v   : integer RANGE 0 TO 1;
 		VARIABLE n_v    : integer RANGE 1 TO 4;
@@ -218,7 +221,7 @@ BEGIN
 									w_v(31 - 8*k downto 24 - 8*k);
 							END IF;
 						END LOOP;
-						u_wadr_r <= std_logic_vector(a_v(25 downto 1));
+						u_wadr_r <= std_logic_vector(a_v(aw-1 downto 1));
 						u_bs_r   <= bs_v;
 						u_wdat_r <= wd_v;
 						armed  <= '1';
@@ -243,7 +246,7 @@ BEGIN
 								wsh(31 - 8*k downto 24 - 8*k);
 						END IF;
 					END LOOP;
-					u_wadr_r <= std_logic_vector(cur(25 downto 1));
+					u_wadr_r <= std_logic_vector(cur(aw-1 downto 1));
 					u_bs_r   <= bs_v;
 					u_wdat_r <= wd_v;
 					armed    <= '1';
@@ -263,7 +266,7 @@ BEGIN
 									u_rdat(31 - 8*p downto 24 - 8*p);
 							END IF;
 						END LOOP;
-						cur     <= cur + to_unsigned(ncov, 26);
+						cur     <= cur + to_unsigned(ncov, aw);
 						left    <= left - to_unsigned(ncov, 3);
 						pos     <= pos + to_unsigned(ncov, 3);
 						u_req_r <= '0';

@@ -18,7 +18,7 @@
 //
 // Identical to sdram_ctrl's:
 //   cpu_req        level; every field below is stable while it is high.
-//   cpu_wadr[25:1] word address of word A, registered here into cpuAddr_r,
+//   cpu_wadr[27:1] word address of word A, registered here into cpuAddr_r,
 //                  which is what addresses the DDR3.
 //   cpu_we/cpu_ir  write / instruction fetch.
 //   cpu_bs[3:0]    {A hi, A lo, A+2 hi, A+2 lo}, active high.  bs[1:0] != 0 is
@@ -41,9 +41,10 @@
 // ADDRESS MAP
 // ---------------------------------------------------------------------------
 //
-// D6, identity: DDR3 byte address = CPU byte address.  cpuAddr is [25:1],
+// D6, identity: DDR3 byte address = CPU byte address.  cpuAddr is [27:1],
 // i.e. a 16-bit word address, so the byte address is {cpuAddr, 1'b0} and the
-// line address is {cpuAddr_r[25:4], 4'b0000} zero-extended to 32 bits.
+// line address is {cpuAddr_r[27:4], 4'b0000} zero-extended to 32 bits
+// (256 MB, the whole DDR3 chip: the controller maps byte address bits 27:0).
 //
 // ---------------------------------------------------------------------------
 // WORD ORDER AND BYTE LANE MAPPING  (must match cpu_cache_new exactly)
@@ -121,7 +122,7 @@ module ddr3_fastram (
   input  wire           cpu_req,
   input  wire           cpu_we,
   input  wire           cpu_ir,
-  input  wire    [25:1] cpu_wadr,
+  input  wire    [27:1] cpu_wadr,
   input  wire [  4-1:0] cpu_bs,
   input  wire [ 32-1:0] cpu_wdat,
   output wire [ 32-1:0] cpu_rdat,
@@ -176,13 +177,13 @@ module ddr3_fastram (
 
 wire          ccachehit;
 
-reg  [26-1:1] cpuAddr_r;      // registered CPU address, see header
+reg  [28-1:1] cpuAddr_r;      // registered CPU address, see header
 
 // cache backend handshake
 wire          cache_req;      // sdr_read_req  from the cache
 reg           readcache_fill; // sdr_read_ack  to   the cache
 reg  [16-1:0] sdr_dat_r;      // read data     to   the cache
-wire [26-1:1] writebufferAddr;// sdr_adr       from the cache
+wire [28-1:1] writebufferAddr;// sdr_adr       from the cache
 wire [32-1:0] writebufferWR;  // sdr_dat_w     from the cache
 wire [ 4-1:0] writebuffer_dqm;// sdr_dqm_w     from the cache (active low)
 wire          writebuffer_req;// sdr_write_req from the cache
@@ -249,7 +250,7 @@ assign ddr_ready = reset;
 // identical parameters and wiring to the instance in rtl/sdram/sdram_ctrl.v,
 // with the snoop port tied off and the cache never inhibited.
 
-cpu_cache_new cpu_cache (
+cpu_cache_new #(.AW(28)) cpu_cache (
     // No unposted writes here: the Zorro III DDR3 board is CPU-private, no
     // chipset DMA reads it, so a buffered write can never be read stale.
   .clk              (sysclk),                     // clock
@@ -276,7 +277,7 @@ cpu_cache_new cpu_cache (
   .sdr_write_req    (writebuffer_req),
   .sdr_write_ack    (writebuffer_ack),
   .snoop_act        (1'b0),                       // no chipset snooping here
-  .snoop_adr        (26'd0),
+  .snoop_adr        (28'd0),
   .snoop_dat_w      (32'd0),
   .snoop_bs         (4'b0000)
 );
@@ -332,7 +333,7 @@ always @ (posedge sysclk) begin
           if (writebuffer_req) begin
             cdc_rd          <= #1 1'b0;
             cdc_be          <= #1 wr_be;
-            cdc_addr        <= #1 {6'd0, writebufferAddr[25:4], 4'b0000};
+            cdc_addr        <= #1 {4'd0, writebufferAddr[27:4], 4'b0000};
             cdc_wdata       <= #1 wr_data;
             cdc_req         <= #1 1'b1;
             writebuffer_ack <= #1 1'b1;   // one-cycle ack: the write is posted
@@ -340,7 +341,7 @@ always @ (posedge sysclk) begin
           end else if (cache_req) begin
             cdc_rd          <= #1 1'b1;
             cdc_be          <= #1 16'h0000;
-            cdc_addr        <= #1 {6'd0, cpuAddr_r[25:4], 4'b0000};
+            cdc_addr        <= #1 {4'd0, cpuAddr_r[27:4], 4'b0000};
             cdc_wdata       <= #1 128'd0;
             cdc_req         <= #1 1'b1;
             burst_first     <= #1 cpuAddr_r[3:1];
@@ -394,7 +395,7 @@ assign dbg_sdr_read_ack  = readcache_fill;
 assign dbg_sdr_dat_r     = sdr_dat_r;
 assign dbg_sdr_write_req = writebuffer_req;
 assign dbg_sdr_write_ack = writebuffer_ack;
-assign dbg_sdr_adr       = writebufferAddr;
+assign dbg_sdr_adr       = writebufferAddr[25:1]; // the ILA probe is 25 bits
 assign dbg_sdr_dat_w     = writebufferWR;
 assign dbg_sdr_dqm_w     = writebuffer_dqm;
 
