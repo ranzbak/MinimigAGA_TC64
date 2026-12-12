@@ -93,6 +93,19 @@ if {[info exists ::env(FASTER)] && $::env(FASTER) eq "1" && !$faster} {
     error "build_ap040.tcl: FASTER=1 but $R/lib/AP68040-faster is not checked out"
 }
 set cpudiv [expr {$cpudiv_arg ne "" ? $cpudiv_arg : ($faster ? 20 : 30)}]
+# BOARD: core board and IO board.  qmtech (default) is the pair the project
+# was made for (the older QMTech core board, OpenAARS v5).  Any other board
+# names a directory of constraint files that replace the same-named files of
+# fpga/openaars/aars_v5.0/xc7a100t for the run:
+#   qmtech-v01          the QMTech core board of schematic V01 2021-01-09
+#                       (core LED on T23), OpenAARS v5
+#   qmtech-v01-aars-v4  the same core board on OpenAARS v4 (no RTC, one UART:
+#                       the control console; floppy port unused)
+set board [expr {[info exists ::env(BOARD)] && $::env(BOARD) ne "" ? $::env(BOARD) : "qmtech"}]
+set board_dirs {qmtech-v01 aars_v5.0/xc7a100t_v01 qmtech-v01-aars-v4 aars_v4.0/xc7a100t_v01}
+if {$board ne "qmtech" && ![dict exists $board_dirs $board]} {
+    error "build_ap040.tcl: BOARD='$board': must be qmtech (or unset), or one of [dict keys $board_dirs]"
+}
 open_project $R/project_1/project_1.xpr
 
 #-----------------------------------------------------------------------------
@@ -165,6 +178,27 @@ foreach f [get_files -quiet -of_objects [get_filesets XC7A100T] $cpu_xdc_off] {
     if {[get_property IS_ENABLED $f]} { set_property IS_ENABLED false $f; lappend xdc_off $f }
 }
 puts "build_ap040.tcl: CPU constraints [file tail $cpu_xdc_on] (CPU_CLK_DIVIDE $cpudiv)"
+# The board's files are only in the project for the run; the default build
+# makes no extra call (the mock test holds it call for call).  shortcut: a run
+# that dies before the end leaves them in and the originals disabled; fix by
+# hand (remove_files the board's xdc, IS_ENABLED true on the
+# aars_v5.0/xc7a100t namesakes).  Vivado's Tcl is 8.5: no lmap.
+# board_off, not xdc_off: the faster build's restore below empties xdc_off.
+set board_xdc {}
+set board_off {}
+if {$board ne "qmtech"} {
+    set bdir $R/fpga/openaars/[dict get $board_dirs $board]
+    foreach x [lsort [glob $bdir/*.xdc]] {
+        add_xdc $x
+        lappend board_xdc $x
+        foreach f [get_files -quiet -of_objects [get_filesets XC7A100T] $R/fpga/openaars/aars_v5.0/xc7a100t/[file tail $x]] {
+            if {[get_property IS_ENABLED $f]} { set_property IS_ENABLED false $f; lappend board_off $f }
+        }
+    }
+    set names {}
+    foreach x $board_xdc { lappend names [file tail $x] }
+    puts "build_ap040.tcl: board $board ([join $names {, }] from $bdir)"
+}
 add_xdc $R/fpga/openaars/aars_v5.0/xc7a100t/ddr3.xdc
 # The SD card's timing (an unmanaged Tcl constraint file: it picks the SD card
 # engine's constraints or today's false paths by what the netlist holds), after
@@ -936,6 +970,8 @@ if {$pipe_gen ne ""} {
     puts "build_ap040.tcl: lib/AP68040 re-enabled, [expr {$faster ? {faster} : {pipelined}}] sources disabled"
 }
 foreach f $xdc_off { set_property IS_ENABLED true $f }
+foreach f $board_off { set_property IS_ENABLED true $f }
+foreach f $board_xdc { remove_files -fileset XC7A100T $f }
 hostcpu_restore
 if {$sdc_ila} {
     set_property STEPS.OPT_DESIGN.TCL.PRE $sdc_pre_was $impl

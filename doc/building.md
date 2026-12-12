@@ -51,7 +51,7 @@ env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C \
 ## 2. Getting the source
 
 ```bash
-git clone --recursive -b 5.0-040-pipelined https://github.com/ranzbak/MinimigAGA_TC64.git
+git clone --recursive -b 5.0-040-56mhz https://github.com/ranzbak/MinimigAGA_TC64.git
 cd MinimigAGA_TC64
 ```
 
@@ -59,7 +59,8 @@ In an existing clone, `git submodule update --init` does the same.
 
 | Submodule | What | Needed for |
 |---|---|---|
-| `lib/AP68040-pipelined` | the 68040 CPU core | the bitstream |
+| `lib/AP68040-faster` | the faster 68040 CPU core (repository AP68040, branch `minimig-56mhz`), the CPU of the default build | the bitstream; without it the build falls back to the pipelined core |
+| `lib/AP68040-pipelined` | the pipelined 68040 CPU core | the bitstream with `FASTER=0` |
 | `lib/AP68040` | the non-pipelined reference 68040 (branch `ap68040-reference` of the AP68040-pipelined repository); the core itself is no longer built | `ap040_bus16_adapter.v`, which the faster core's build (`FASTER`) and its `sim/ddr3_cpu` leg take from it, and the pipelined core's own `compat:` test legs |
 
 All submodule URLs are HTTPS (since commit 829167b), so no GitHub SSH key is
@@ -68,22 +69,77 @@ GitHub URL; a complete `--recursive` clone was not run for this document.
 
 ## 3. Building the bitstream
 
-Run from the repository root, in bash:
+The build is always `tools/vivado/build_ap040.tcl`, from the command line or
+from the Vivado GUI. The Vivado project `project_1/` holds only the base
+design: the script adds the CPU core, the DDR3 fast RAM, the IP cores, the
+CPU, DDR3 and board constraints and the generics for its run, and takes them
+out again at the end. So **Generate Bitstream on `project_1` alone does not
+build this design**; run the script (the GUI way is below). The runs use the
+constraint fileset `XC7A100T`, not `constrs_1`.
+
+### Once: create the project
+
+`project_1/` is not in git. Create it from `rebuild.tcl`, from the repository
+root (`rebuild.sh` finds Vivado and adds the `libtinfo.so.5` shim of section 1
+by itself):
+
+```bash
+./rebuild.sh
+```
+
+It stops if `project_1/` already exists; move the old one aside
+(`mv project_1 project_1.old`) to recreate it.
+
+### Choose the board
+
+The `BOARD` environment variable picks the core board and the IO board. All
+three are the XC7A100T in the FGG676 package (`xc7a100tfgg676-2`).
+
+| `BOARD` | Core board | IO board | Status |
+|---|---|---|---|
+| unset (or `qmtech`) | the older QMTech XC7A100T core board | OpenAARS v5 | the shipping image |
+| `qmtech-v01` | QMTech core board, schematic V01 (2021-01-09) | OpenAARS v5 | only the core LED moves (T23). The board is wired like the older one (its PDF's header table is wrong in places), so the default build boots on it too |
+| `qmtech-v01-aars-v4` | the same V01 core board | OpenAARS v4 | **not working yet**: the first image showed no picture (2026-12-11); the SD card and SDRAM pin corrections made since are untested. No RTC, the floppy port is unused, and there is one UART: the control console on the CP2102N (no Amiga `SER:`) |
+
+A board other than the default takes the constraint files of its directory
+(`fpga/openaars/aars_v5.0/xc7a100t_v01/` or
+`fpga/openaars/aars_v4.0/xc7a100t_v01/`) in place of the same-named files in
+`fpga/openaars/aars_v5.0/xc7a100t/`, for that run only. Any other value stops
+the build before the project is touched. The build log names the files it
+used:
+
+```bash
+grep "^build_ap040.tcl: board" build/$N.log     # no line: the default board
+```
+
+### From the command line
+
+Run from the repository root, in bash. `BOARD=` empty is the default board:
 
 ```bash
 N=my_build                       # output directory under build/
+BOARD=                           # or qmtech-v01, or qmtech-v01-aars-v4
 mkdir -p build
-env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C \
-    AP040_PIPE_MMU=1 AP040_PIPE_FPU=1 IMPL_EFFORT=high \
-    /opt/Xilinx/Vivado/2023.2/bin/vivado -mode batch -nolog -nojournal \
+env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C BOARD=$BOARD \
+    nice -n 19 /opt/Xilinx/Vivado/2023.2/bin/vivado -mode batch -nolog -nojournal \
     -source tools/vivado/build_ap040.tcl \
-    -tclargs $PWD/build/$N 0 $PWD 1 30 1024 > build/$N.log 2>&1
+    -tclargs $PWD/build/$N 0 $PWD 1 20 1024 > build/$N.log 2>&1
 grep -q "=== ALL DONE ===" build/$N.log && echo BUILD OK || grep "^ERROR" build/$N.log
 ```
 
-It takes about 35-45 minutes (a figure from the runbook, for the earlier
-core). The bitstream is `build/$N/minimig_openaars_top.bit`, next to the
-timing and utilisation reports.
+This is the command of the current images (`0`: no ILA, the shipping
+configuration). It takes about 35-40 minutes, synthesis included (the
+2026-12-11 builds). The bitstream is `build/$N/minimig_openaars_top.bit`, next
+to the timing and utilisation reports. Check that the log names the CPU you
+meant:
+
+```bash
+grep -E "^build_ap040.tcl: (FASTER core|PIPELINED build|CPU constraints)" build/$N.log
+```
+
+The default build wants `FASTER core from .../lib/AP68040-faster/rtl` and
+`cpu_r2.xdc (CPU_CLK_DIVIDE 20)`. Without the `lib/AP68040-faster` submodule
+the script quietly builds the pipelined core instead (section 2).
 
 **Arguments** of `build_ap040.tcl`, in order:
 
@@ -93,22 +149,27 @@ timing and utilisation reports.
 | 2 | `0` | `1` adds the debug ILAs |
 | 3 | `$PWD` | the source tree to build |
 | 4 | `1` | posted stores in the data cache (`0` only for experiments) |
-| 5 | `30` | CPU clock divider: 30 = 113.4375 / 3 = 37.8 MHz |
-| 6 | `1024` | CPU ILA depth; use 1024 whenever argument 2 is `1` |
+| 5 | `20` | CPU clock divider: 20 = 113.4375 / 2 = 56.7 MHz, the default for the faster core (constraints `cpu_r2.xdc`); 30 = 113.4375 / 3 = 37.8 MHz is the pipelined core's (`FASTER=0`, `cpu.xdc`). Leave out arguments 5 and 6 for the core's default |
+| 6 | `1024` | CPU ILA depth (default 4096); use 1024 whenever argument 2 is `1` |
 
 **Environment switches:**
 
 | Variable | Effect |
 |---|---|
-| `AP040_PIPE_MMU=1` | build the MMU in (the OSD then shows `/MMU`) |
-| `AP040_PIPE_FPU=1` | build the FPU in (`/FPU`); without it the CPU is a 68LC040 |
+| `FASTER=0` | build the pipelined core (`lib/AP68040-pipelined`, the CPU switches below) instead of the faster core; pass divider `30` |
+| `FAST_DUAL=0`, `FAST_DC1ATC=0`, `FAST_BTIC=0`, `FAST_ICHIP=0` | the faster core without dual issue, the data ATC's own port, the BTIC, or code from chip RAM and ROM in the instruction cache (A/B legs; all default 1) |
+| `RV_DEBUG=1` | the LAB bitstream: the OSD host CPU with its RISC-V debug module |
+| `SDC_ILA=1` | adds the SD card path ILA; `SDC_ILA_DEPTH` (default 2048) is its depth |
 | `IMPL_EFFORT=high` | stronger placement and routing directives for this run |
 | `FASTRAM_ILA=0` | with ILAs on, keep only the CPU ILA (both don't fit in block RAM) |
 | `AP040_PIPE_DIR=<dir>` | build the pipelined core from another checkout |
 | `STOP_AFTER_ROUTE=1` | stop before writing a bitstream (timing experiments) |
+| `BOARD=qmtech-v01` | QMTech core board of schematic V01 2021-01-09 (N25Q064A flash, 2 LEDs) with OpenAARS v5: the files in `fpga/openaars/aars_v5.0/xc7a100t_v01/` replace their namesakes (only the core LED, T23: the board is otherwise wired like the older core, and the default build boots on it) |
+| `BOARD=qmtech-v01-aars-v4` | The same V01 core board on OpenAARS v4: the files in `fpga/openaars/aars_v4.0/xc7a100t_v01/` (the v4 header wiring; not yet working: no picture on 2026-12-11, SD and SDRAM pins corrected since). The CP2102N carries the control console (UART 1); Amiga SER: and the RTC have no connection; the floppy port stays unused |
 
-**CPU switches.** Without any of them the build is the configuration the
-board runs (since 2026-10-05, build/stage_r04mis): MMU and FPU in, and
+**CPU switches of the pipelined core** (only with `FASTER=0`; the faster core
+ignores them). Without any of them the build is the configuration the
+pipelined core's board images ran (since 2026-10-05, build/stage_r04mis): MMU and FPU in, and
 `STORE_BUF FWD RAS PRECISE SB_MMU COPYBACK LDX BTFN DFP_MIS WALLOC` all `1`;
 `BTB`, `MISPLIT`, `POST_CHIP`, `POST_CI` and `CWF` `0`. Set one to `0` (e.g. `COPYBACK=0`) for an A/B; the
 build log's `PIPELINED build from` line lists what the run used.
@@ -131,9 +192,93 @@ Without `AP040_PIPE_DIR`, the script uses the `lib/AP68040-pipelined`
 submodule. It sets its options on the project for the one run and clears them
 afterwards, and it re-synthesises only when sources or options changed.
 
+### From the Vivado GUI
+
+The GUI runs the same script, so the result is the same bitstream. Two ways:
+
+**Start the GUI with the build.** From the repository root, in bash:
+
+```bash
+N=my_build
+BOARD=                           # or qmtech-v01, or qmtech-v01-aars-v4
+mkdir -p build
+env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C BOARD=$BOARD \
+    /opt/Xilinx/Vivado/2023.2/bin/vivado -mode gui -log build/$N.log -nojournal \
+    -source tools/vivado/build_ap040.tcl \
+    -tclargs $PWD/build/$N 0 $PWD 1 20 1024
+```
+
+The GUI opens `project_1`, synthesises and implements (the Design Runs tab
+shows the progress; the Tcl Console is busy until the end) and finishes with
+`=== ALL DONE ===` in the Tcl Console and the implemented design open.
+
+**From the Tcl Console of a running Vivado.** Start Vivado with the same
+environment (`env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C
+/opt/Xilinx/Vivado/2023.2/bin/vivado`). The script opens `project_1` itself,
+so no project may be open: on the Welcome page, or after **File → Project →
+Close**. Then, in the Tcl Console (`/path/to/MinimigAGA_TC64` is your clone):
+
+```tcl
+cd /path/to/MinimigAGA_TC64
+set N my_build
+set ::env(BOARD) qmtech-v01        ;# the default board: unset -nocomplain ::env(BOARD)
+set argv [list [pwd]/build/$N 0 [pwd] 1 20 1024]
+source -notrace tools/vivado/build_ap040.tcl
+```
+
+`::env(...)` stays set for the rest of the Vivado session: unset `BOARD` (and
+any other switch you set) before the next build, and close the project
+before sourcing the script again.
+
+**Afterwards, in either case:**
+
+- The bitstream and the reports are in `build/$N/`, as from the command line.
+  While the implemented design is open, **Reports → Timing → Report Timing
+  Summary** and the other reports can be run on it interactively.
+- **Don't use Run Synthesis, Run Implementation or Generate Bitstream** in the
+  Flow Navigator. The script has put the project back to its base state
+  (generics cleared, the CPU core's sources disabled, the board's constraint
+  files removed), so those build a different, wrong design. Build again with
+  the script.
+- To look at the routed design later, open its checkpoint without the
+  project: **File → Checkpoint → Open**,
+  `project_1/project_1.runs/impl_1/minimig_openaars_top_routed.dcp`. The next
+  build overwrites it.
+- Loading the bitstream: section 4, or the Hardware Manager.
+
+### When a build dies halfway
+
+A build that stops before `=== ALL DONE ===` (an error, Ctrl-C, a crash)
+doesn't restore the project. The next build sets the generics and the CPU
+sources itself, but not the board files: after a `BOARD=qmtech-v01...` run
+dies, its constraint files stay in the `XC7A100T` fileset and their
+`aars_v5.0/xc7a100t` namesakes stay disabled, and a later default build
+quietly uses them (a rerun for the same board doesn't help either: it ends
+with the namesakes still disabled). So after a board build dies, fix the
+project before the next build.
+
+The sure fix is a new project: `mv project_1 project_1.old && ./rebuild.sh`.
+In place, with no build running (Tcl Console, or `vivado -mode tcl`, from the
+repository root):
+
+```tcl
+open_project project_1/project_1.xpr
+foreach f [get_files -quiet -of_objects [get_filesets XC7A100T] */xc7a100t_v01/*] {
+    remove_files -fileset XC7A100T $f
+}
+foreach f [get_files -quiet -of_objects [get_filesets XC7A100T] */aars_v5.0/xc7a100t/*.xdc] {
+    set_property IS_ENABLED [expr {[file tail $f] ne "cpu_r2.xdc"}] $f
+}
+close_project
+```
+
+(`cpu_r2.xdc` off and `cpu.xdc` on is the project's resting state; every
+build sets the one it needs.)
+
 Notes:
 
-- Builds use `project_1/` inside the tree, so two builds in one tree collide.
+- Builds use `project_1/` inside the tree, so two builds in one tree collide,
+  and a GUI with `project_1` open must not run next to a command-line build.
   The runbook (section 2.5) shows how to build a second copy.
 - The boot loader's ROM, `fw/ctrl_boot/OSDBoot_rv_ROM.vhd`, goes into the
   bitstream. It is committed together with its sources and
@@ -147,7 +292,8 @@ grep -E "^(clk_114 +clk_38|clk_38 +clk_38|clk_38 +clk_114|clk_gen_sdram +clk_114
 ```
 
 - The CPU clock rows (`clk_114 -> clk_38`, `clk_38 -> clk_38`,
-  `clk_38 -> clk_114`) must show `fail 0`.
+  `clk_38 -> clk_114`) must show `fail 0`. The CPU clock keeps the name
+  `clk_38` at divider 20 too, where it runs at 56.7 MHz (`cpu_r2.xdc`).
 - `clk_gen_sdram -> clk_114` fails on **16 endpoints** (the SDRAM data input
   registers) by about -0.3 to -0.65 ns in every build since the start of the
   project, including the ones that work on the board. That's known. More
@@ -181,7 +327,9 @@ Hardware Manager. Only flash an image that has worked when loaded over JTAG.
 The constraints set the configuration to 4-bit SPI (`SPI_BUSWIDTH 4`) at
 3.3 V (`fpga/openaars/aars_v5.0/xc7a100t/generic.xdc`). The runbook names the
 flash chip as a Micron **MT25QL128** (16 MB); the constraints don't say, so
-check the part on your board (unverified).
+check the part on your board (unverified). The V01 core board
+(`BOARD=qmtech-v01`) carries an **N25Q064A** (8 MB): pick that part in the
+steps below and `-size 8` (not tried).
 
 1. **Tools → Generate Memory Configuration File**: format MCS, memory part the
    board's flash (for the MT25QL128, the `mt25ql128-spi-x1_x2_x4` entry),
