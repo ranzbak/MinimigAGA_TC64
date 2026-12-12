@@ -84,8 +84,9 @@ All supported boards carry the XC7A100T (`xc7a100tfgg676-2`). Pick the
 | QMTech core board, schematic V01 (2021-01-09) | OpenAARS v5 | `qmtech-v01` | Micron N25Q064A, 8 MB (`n25q64-3.3v-spi-x1_x2_x4`) | works; only the core LED differs, so the default image boots on it too |
 | QMTech core board V01 | OpenAARS v4 | `qmtech-v01-aars-v4` | N25Q064A, 8 MB | **not working yet**: no picture so far |
 
-Read the marking on the 8-pin flash chip next to the FPGA before you write
-the flash: the parts above come from the documentation, not from every board.
+The MT25QL128 is confirmed on the older board; the N25Q064A is what the V01
+schematic lists. If your board differs, read the marking on the 8-pin flash
+chip next to the FPGA and pick that part in Vivado.
 
 ### 1. Get the source
 

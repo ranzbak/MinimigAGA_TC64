@@ -340,13 +340,13 @@ Manager, below. Only flash an image that has worked when loaded over JTAG.
 
 The constraints set the configuration to 4-bit SPI (`SPI_BUSWIDTH 4`) at
 3.3 V (`fpga/openaars/aars_v5.0/xc7a100t/generic.xdc`); they don't name the
-flash chip, so read its marking on your board. The parts, with their names in
+flash chip. When in doubt, read its marking on your board. The parts, with their names in
 Vivado 2023.2's flash list (`data/xicom/xicom_cfgmem_part_table.csv`):
 
 | Core board | Flash | Vivado part | Size |
 |---|---|---|---|
-| the older QMTech XC7A100T (default `BOARD`) | Micron **MT25QL128** (from the runbook; unverified) | `mt25ql128-spi-x1_x2_x4` (also listed as `n25q128-3.3v`) | 16 MB |
-| V01 (`BOARD=qmtech-v01`, `qmtech-v01-aars-v4`) | Micron **N25Q064A** | `n25q64-3.3v-spi-x1_x2_x4` | 8 MB |
+| the older QMTech XC7A100T (default `BOARD`) | Micron **MT25QL128** (confirmed on the board) | `mt25ql128-spi-x1_x2_x4` (also listed as `n25q128-3.3v`) | 16 MB |
+| V01 (`BOARD=qmtech-v01`, `qmtech-v01-aars-v4`) | Micron **N25Q064A** (V01 schematic) | `n25q64-3.3v-spi-x1_x2_x4` | 8 MB |
 
 1. **Tools → Generate Memory Configuration File**: format MCS, memory part the
    board's flash (table above), interface SPIx4, load the `.bit` at address
