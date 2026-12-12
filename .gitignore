@@ -98,7 +98,11 @@ findings/**/runs/
 findings/**/snap-*/
 findings/ap040-pipelined/tests/cputest/data040/
 findings/ap040-pipelined/tests/cputest/gen/build/
+# cputestgen corpora per group (gen_corpus.sh) and build_adfs.py's staging dir
+findings/ap040-pipelined/tests/cputest/fpu*/
+findings/ap040-pipelined/tests/cputest/adf/stage/
 findings/**/fw-ba-sweep/*.bin
+findings/**/fw-fixes/*.bin
 findings/**/obj_*/
 findings/ap040-pipelined/tests/kick/patched*
 findings/ap040-pipelined/tests/kick/build_pipeboard-*
@@ -134,3 +138,6 @@ project_1_old/
 # Local datasheet copies under doc/ (the PDFs already tracked stay tracked)
 doc/**/*.pdf
 doc/**/*.PDF
+
+# vasm output of sim/tg68vswf68ksim/asm/build_68k_test.sh
+sim/tg68vswf68ksim/asm/*.bin
