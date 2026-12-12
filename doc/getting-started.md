@@ -27,19 +27,19 @@ Workbench with the FPU, MMU and RTG screen, is in
 The OSD firmware reads these files. Names are case-insensitive and use the
 8.3 format, so `rv32osdb.bin` and `RV32OSDB.BIN` are the same file.
 
-| File | Where | Needed? | What it is |
-|---|---|---|---|
-| `RV32OSDB.BIN` | root | **yes** | The OSD firmware. The boot loader in the bitstream loads it at power-on; it must be built from the same commit as the bitstream. |
-| `RV32OSDA.BIN` | root | no | The OSD firmware of older bitstreams (before the SD card peripheral). Leave it on the card if you still boot such a bitstream: each boot loader loads only its own file. |
-| `KICK.ROM` | root | **yes**, unless a saved configuration names another ROM | The default Kickstart. Any ROM can be chosen later in the OSD. |
-| `ROM.KEY` | **same folder as the ROM** | only for encrypted Amiga Forever ROMs | The Amiga Forever key file. |
-| `HRTMON.ROM` | root | no | The HRTmon debugger ROM. Enable it on the Memory page; Ctrl + Pause enters it. |
-| `EXTENDED.ROM` | root | no | A 512 KB extended ROM (the CD32 one), loaded only with a Kickstart smaller than 1 MB. |
-| `DRIVESND.BIN` | root | no | Floppy and hard disk sounds. |
-| `MINIMIG.ART`, `MINIMIG.BAL`, `MINIMIG.COP` | root | no | The boot screen: logo, ball and its copper list. |
-| `MINMGAR.CFG`, `MINMGAR1.CFG` … `MINMGAR4.CFG` | root | no | Saved OSD settings: the default slot and slots 1-4. The OSD creates them. A card from the previous firmware has `MINMGAA*.CFG` files instead: at the first boot each one is read, converted and saved under the new name; the old file is left alone. |
-| `*.HDF` | any folder | for Workbench | Hard disk images. The default name is `HARDFILE.HDF`. |
-| `*.ADF` | any folder | no | Floppy disk images. |
+| File                                           | Where                      | Needed?                                                 | What it is                                                                                                                                                                                                                                            |
+| ---------------------------------------------- | -------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RV32OSDB.BIN`                                 | root                       | **yes**                                                 | The OSD firmware. The boot loader in the bitstream loads it at power-on; it must be built from the same commit as the bitstream.                                                                                                                      |
+| `RV32OSDA.BIN`                                 | root                       | no                                                      | The OSD firmware of older bitstreams (before the SD card peripheral). Leave it on the card if you still boot such a bitstream: each boot loader loads only its own file.                                                                              |
+| `KICK.ROM`                                     | root                       | **yes**, unless a saved configuration names another ROM | The default Kickstart. Any ROM can be chosen later in the OSD.                                                                                                                                                                                        |
+| `ROM.KEY`                                      | **same folder as the ROM** | only for encrypted Amiga Forever ROMs                   | The Amiga Forever key file.                                                                                                                                                                                                                           |
+| `HRTMON.ROM`                                   | root                       | no                                                      | The HRTmon debugger ROM. Enable it on the Memory page; Ctrl + Pause enters it.                                                                                                                                                                        |
+| `EXTENDED.ROM`                                 | root                       | no                                                      | A 512 KB extended ROM (the CD32 one), loaded only with a Kickstart smaller than 1 MB.                                                                                                                                                                 |
+| `DRIVESND.BIN`                                 | root                       | no                                                      | Floppy and hard disk sounds.                                                                                                                                                                                                                          |
+| `MINIMIG.ART`, `MINIMIG.BAL`, `MINIMIG.COP`    | root                       | no                                                      | The boot screen: logo, ball and its copper list.                                                                                                                                                                                                      |
+| `MINMGAR.CFG`, `MINMGAR1.CFG` … `MINMGAR4.CFG` | root                       | no                                                      | Saved OSD settings: the default slot and slots 1-4. The OSD creates them. A card from the previous firmware has `MINMGAA*.CFG` files instead: at the first boot each one is read, converted and saved under the new name; the old file is left alone. |
+| `*.HDF`                                        | any folder                 | for Workbench                                           | Hard disk images. The default name is `HARDFILE.HDF`.                                                                                                                                                                                                 |
+| `*.ADF`                                        | any folder                 | no                                                      | Floppy disk images.                                                                                                                                                                                                                                   |
 
 Kickstart files may be 256 KB, 512 KB or 1 MB, or 256 KB/512 KB Amiga Forever
 files with the extra 11-byte header, which need `ROM.KEY`. The firmware looks
@@ -72,10 +72,10 @@ in the root.
 
 1. Insert the card and power the board. The FPGA loads the bitstream from the
    flash (or you load it over JTAG), and its boot loader loads `RV32OSDB.BIN`.
-2. The firmware shows a splash screen and reads `MINMGAR.CFG`. Without it, it
+1. The firmware shows a splash screen and reads `MINMGAR.CFG`. Without it, it
    starts with defaults: an A500-style machine (OCS chipset, 1 MB chip RAM,
    0.5 MB slow RAM, 2 MB fast RAM) with `KICK.ROM`.
-3. It loads the Kickstart and starts the CPU. The boot screen appears, then
+1. It loads the Kickstart and starts the CPU. The boot screen appears, then
    Kickstart.
 
 To force the video standard, hold a key while the splash screen shows:
@@ -93,13 +93,13 @@ measured (unverified).
 
 The defaults are for old games. For Workbench, open the OSD (F12) and set:
 
-| Page | Setting | Value |
-|---|---|---|
-| Chipset | Chipset | AGA |
-| Chipset | Turbo | BOTH (fast chip RAM and Kickstart; needs AGA, and 2 MB chip RAM for the chip RAM part) |
-| Memory | CHIP / SLOW / FAST | 2.0 MB / none / Maximum |
-| Memory | ROM | your Kickstart 3.1.4 or 3.2 |
-| Harddisks | IDE, Master | on, your HDF |
+| Page      | Setting            | Value                                                                                  |
+| --------- | ------------------ | -------------------------------------------------------------------------------------- |
+| Chipset   | Chipset            | AGA                                                                                    |
+| Chipset   | Turbo              | BOTH (fast chip RAM and Kickstart; needs AGA, and 2 MB chip RAM for the chip RAM part) |
+| Memory    | CHIP / SLOW / FAST | 2.0 MB / none / Maximum                                                                |
+| Memory    | ROM                | your Kickstart 3.1.4 or 3.2                                                            |
+| Harddisks | IDE, Master        | on, your HDF                                                                           |
 
 Then **Settings → save configuration → Default**, so it's loaded at the next
 power-on. Chipset and memory changes take effect at the next reset (Misc →
@@ -121,26 +121,26 @@ for a workaround.
 Open and close it with **F12**, **Scroll Lock**, or the board's **OSD
 button**. While it's open, the Amiga gets no keys or mouse buttons.
 
-| Key | In the OSD |
-|---|---|
-| Up / Down | move |
-| Left / Right | previous / next page |
-| Enter or Space | select |
-| Esc or F12 | close (or go back from a sub-page) |
-| Keypad + / - | add or remove a floppy drive (main page) |
-| Backspace | eject all floppies (main page); parent folder (file browser) |
-| Home | back to the top of the folder listing (file browser) |
+| Key            | In the OSD                                                   |
+| -------------- | ------------------------------------------------------------ |
+| Up / Down      | move                                                         |
+| Left / Right   | previous / next page                                         |
+| Enter or Space | select                                                       |
+| Esc or F12     | close (or go back from a sub-page)                           |
+| Keypad + / -   | add or remove a floppy drive (main page)                     |
+| Backspace      | eject all floppies (main page); parent folder (file browser) |
+| Home           | back to the top of the folder listing (file browser)         |
 
 With a joystick in port 2 you can also move through the open OSD: directions
 to move, fire to select, the second button acts as Esc.
 
-| Key | Shortcut |
-|---|---|
-| Left Shift + keypad + / - | volume up / down (also with the OSD open) |
-| Left Shift + keypad `.` | send the HDMI settings to the video chip again (also with the OSD open) |
-| Ctrl + Left Alt + keypad 0 | cycle autofire: off, fast, medium, slow (OSD closed) |
-| Ctrl + Pause/Break | enter HRTmon (when HRTmon is enabled and `HRTMON.ROM` is on the card) |
-| Num Lock | keyboard joystick on port 2: cursor keys move, Ctrl and Left Alt are the buttons; the numeric keypad is off while it's on |
+| Key                        | Shortcut                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Left Shift + keypad + / -  | volume up / down (also with the OSD open)                                                                                 |
+| Left Shift + keypad `.`    | send the HDMI settings to the video chip again (also with the OSD open)                                                   |
+| Ctrl + Left Alt + keypad 0 | cycle autofire: off, fast, medium, slow (OSD closed)                                                                      |
+| Ctrl + Pause/Break         | enter HRTmon (when HRTmon is enabled and `HRTMON.ROM` is on the card)                                                     |
+| Num Lock                   | keyboard joystick on port 2: cursor keys move, Ctrl and Left Alt are the buttons; the numeric keypad is off while it's on |
 
 The pages, left to right:
 
