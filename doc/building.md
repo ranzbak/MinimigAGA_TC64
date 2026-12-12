@@ -46,7 +46,13 @@ env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C \
   aliases add it; call the binary by its full path.
 - `LC_ALL=C` avoids a locale error when synthesis runs next to a simulation.
 - In zsh, `V="vivado -mode batch"; $V ...` runs nothing (zsh doesn't split
-  words). Use a function or bash.
+  words). Use a function (the README's `viv`) or bash.
+
+For the JTAG cable, install Vivado's cable drivers (udev rules) once:
+
+```bash
+sudo /opt/Xilinx/Vivado/2023.2/data/xicom/cable_drivers/lin64/install_script/install_drivers/install_drivers
+```
 
 ## 2. Getting the source
 
@@ -242,8 +248,10 @@ before sourcing the script again.
   the script.
 - To look at the routed design later, open its checkpoint without the
   project: **File → Checkpoint → Open**,
-  `project_1/project_1.runs/impl_1/minimig_openaars_top_routed.dcp`. The next
-  build overwrites it.
+  `project_1/project_1.runs/impl_1/minimig_openaars_top_postroute_physopt.dcp`.
+  That is the final design, the one the bitstream is written from: the script
+  turns on post-route physical optimisation, so `..._routed.dcp` is the step
+  before it. The next build overwrites both.
 - Loading the bitstream: section 4, or the Hardware Manager.
 
 ### When a build dies halfway
@@ -313,7 +321,13 @@ env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C \
 ```
 
 It prints `=== DONE: ...minimig_openaars_top.bit loaded, DONE pin = 1 ===`.
-Only one Vivado session may use the cable at a time.
+Only one Vivado session may use the cable at a time: close the GUI's Hardware
+Manager first.
+
+In the GUI: Flow Navigator (or the Welcome page) → **Open Hardware Manager** →
+**Open Target** → **Auto Connect**, then **Program Device** → `xc7a100t_0`,
+Bitstream file `build/$N/minimig_openaars_top.bit`, Debug probes file empty
+(or the `.ltx` next to the bitstream for an ILA build) → **Program**.
 
 After a JTAG load: no HDMI picture can just mean the board needs a power cycle,
 and RTG should only be judged after a cold start. See
@@ -321,38 +335,36 @@ and RTG should only be judged after a cold start. See
 
 ## 5. Writing the flash (permanent)
 
-This is how Paul puts an image on the board for good: in the Vivado GUI's
-Hardware Manager. Only flash an image that has worked when loaded over JTAG.
+The project's boards get their image for good in the Vivado GUI's Hardware
+Manager, below. Only flash an image that has worked when loaded over JTAG.
 
 The constraints set the configuration to 4-bit SPI (`SPI_BUSWIDTH 4`) at
-3.3 V (`fpga/openaars/aars_v5.0/xc7a100t/generic.xdc`). The runbook names the
-flash chip as a Micron **MT25QL128** (16 MB); the constraints don't say, so
-check the part on your board (unverified). The V01 core board
-(`BOARD=qmtech-v01`) carries an **N25Q064A** (8 MB): pick that part in the
-steps below and `-size 8` (not tried).
+3.3 V (`fpga/openaars/aars_v5.0/xc7a100t/generic.xdc`); they don't name the
+flash chip, so read its marking on your board. The parts, with their names in
+Vivado 2023.2's flash list (`data/xicom/xicom_cfgmem_part_table.csv`):
+
+| Core board | Flash | Vivado part | Size |
+|---|---|---|---|
+| the older QMTech XC7A100T (default `BOARD`) | Micron **MT25QL128** (from the runbook; unverified) | `mt25ql128-spi-x1_x2_x4` (also listed as `n25q128-3.3v`) | 16 MB |
+| V01 (`BOARD=qmtech-v01`, `qmtech-v01-aars-v4`) | Micron **N25Q064A** | `n25q64-3.3v-spi-x1_x2_x4` | 8 MB |
 
 1. **Tools → Generate Memory Configuration File**: format MCS, memory part the
-   board's flash (for the MT25QL128, the `mt25ql128-spi-x1_x2_x4` entry),
-   interface SPIx4, load the `.bit` at address `0x00000000`, write for example
-   `build/$N/minimig_openaars_top.mcs`.
+   board's flash (table above), interface SPIx4, load the `.bit` at address
+   `0x00000000`, write for example `build/$N/minimig_openaars_top.mcs`.
 2. **Open Hardware Manager → Open Target → Auto Connect.**
-3. Right-click the `xc7a100t` device → **Add Configuration Memory Device** →
+3. Right-click the `xc7a100t_0` device → **Add Configuration Memory Device** →
    the same part.
 4. **Program Configuration Memory Device** with the `.mcs`, with Erase,
    Program and Verify ticked.
 5. When it reports success, power-cycle the board and check it boots the new
    image.
 
-The same `.mcs` can be made in Tcl with Vivado's standard command (not run for
-this document):
-
-```tcl
-write_cfgmem -format mcs -size 16 -interface SPIx4 \
-    -loadbit "up 0x00000000 build/my_build/minimig_openaars_top.bit" \
-    -file build/my_build/minimig_openaars_top.mcs
-```
-
-No flash script is in the repository.
+**From the command line:** no flash script is committed. The README's quick
+start, step 6, writes one to `build/flash.tcl` and runs it: `write_cfgmem`
+(`-size` 16 or 8, `-interface SPIx4`, the `.bit` at `0x00000000`) followed by
+the Hardware Manager's own sequence (`create_hw_cfgmem` with the part above,
+`program_hw_cfgmem` with erase, program and verify, then `boot_hw_device`).
+It is Vivado's standard sequence and has not yet been run on the board.
 
 ## 6. Building the OSD firmware
 
@@ -396,7 +408,9 @@ the bitstream's video output timing
 **The boot loader** (`fw/ctrl_boot`) is part of the bitstream as
 `OSDBoot_rv_ROM.vhd`. It looks for `RV32OSDB.BIN` on the card and runs it only
 when the file's lock-step trailer names this bitstream's SD card peripheral
-(otherwise it stops with a message on the UART and a cyan screen). The name
+(otherwise it stops with **FIRMWARE MISMATCH**, white on red, on the screen, a
+message on the UART and a cyan screen). The firmware is the same for every
+`BOARD`. The name
 is written once, in `fw/ctrl/fwname.mk`, for both builds; `make -C fw/ctrl
 check` fails if the committed boot loader looks for another one. Bitstreams
 from before the SD card peripheral load `RV32OSDA.BIN` instead, so one card
