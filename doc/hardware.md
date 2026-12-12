@@ -7,20 +7,20 @@ but that haven't been tried on the board are marked (unverified).
 
 ## The board
 
-| Part | Where | Used for |
-|---|---|---|
-| Xilinx XC7A100T (xc7a100tfgg676-2) | QMTech core board | everything below |
-| DDR3, 256 MB (MT41K128M16) | QMTech core board | one Zorro III fast RAM board, all 256 MB |
-| 16-bit SDRAM, 32 MB | OpenAARS IO board | chip, slow, Kickstart and most fast RAM (the simulation uses the AS4C16M16SA model) |
-| ADV7511 | IO board | HDMI transmitter, set up over I2C by the OSD firmware |
-| MAX9850 | IO board | headphone output, fed over I2S |
-| PCF2123 | IO board | battery-backed real-time clock, over SPI |
-| MCP23S17 | IO board | reads the two joystick ports, over SPI |
-| micro SD slot | IO board | the SD card, in SPI mode |
-| 2x PS/2 | IO board | keyboard and mouse |
-| 2 buttons | IO board | reset, OSD |
-| 5 LEDs | IO board | power, floppy, hard disk, disk activity, SD card access |
-| 2 UARTs | IO board | UART0: the Amiga's serial port (with RTS/CTS); UART1: the OSD firmware's log, 115200 baud, transmit only |
+| Part                               | Where             | Used for                                                                                                 |
+| ---------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------- |
+| Xilinx XC7A100T (xc7a100tfgg676-2) | QMTech core board | everything below                                                                                         |
+| DDR3, 256 MB (MT41K128M16)         | QMTech core board | one Zorro III fast RAM board, all 256 MB                                                                 |
+| 16-bit SDRAM, 32 MB                | OpenAARS IO board | chip, slow, Kickstart and most fast RAM (the simulation uses the AS4C16M16SA model)                      |
+| ADV7511                            | IO board          | HDMI transmitter, set up over I2C by the OSD firmware                                                    |
+| MAX9850                            | IO board          | headphone output, fed over I2S                                                                           |
+| PCF2123                            | IO board          | battery-backed real-time clock, over SPI                                                                 |
+| MCP23S17                           | IO board          | reads the two joystick ports, over SPI                                                                   |
+| micro SD slot                      | IO board          | the SD card, in SPI mode                                                                                 |
+| 2x PS/2                            | IO board          | keyboard and mouse                                                                                       |
+| 2 buttons                          | IO board          | reset, OSD                                                                                               |
+| 5 LEDs                             | IO board          | power, floppy, hard disk, disk activity, SD card access                                                  |
+| 2 UARTs                            | IO board          | UART0: the Amiga's serial port (with RTS/CTS); UART1: the OSD firmware's log, 115200 baud, transmit only |
 
 Clocks: a 50 MHz crystal gives 113.4375 MHz (SDRAM and system), 28.36 MHz
 (the Amiga chipset), 37.8125 MHz (the CPU), 148.5 MHz (HDMI) and 100 MHz
@@ -41,7 +41,7 @@ write-back). In this build:
   FETOX, packed decimal and so on) trap as on a real 68040 and need an FPSP
   such as MMULib's `68040.library`.
 - **Caches:** 4 KB instruction and 4 KB data, 4-way, 16-byte lines, as on the
-  68040. Cache hits are answered without going to memory (separate instruction
+  68040\. Cache hits are answered without going to memory (separate instruction
   and data read paths). Stores to cacheable memory are posted. Writes by the
   chipset's DMA are snooped, so the data cache sees them.
 - **Cacheable memory:** the fast RAM boards, and chip RAM when Turbo chip RAM
@@ -63,24 +63,24 @@ both). It can't be switched to another CPU.
 
 ## Memory map
 
-| Address | Size | What |
-|---|---|---|
-| `$000000-$1FFFFF` | 0.5-2 MB | chip RAM |
-| `$200000-$9FFFFF` | 2, 4 or 8 MB | Zorro II fast RAM |
-| `$A10000` | | HRTmon, when enabled |
-| `$B80000-$B8FFFF` | | RTG and Akiko registers |
-| `$BFD000`, `$BFE001` | | CIA-B, CIA-A |
-| `$C00000-$D7FFFF` | 0.5-1.5 MB | slow RAM |
-| `$DA0000-$DAFFFF` | | IDE (A600/A1200-style Gayle) |
-| `$DC0000-$DCFFFF` | | real-time clock (Oki MSM6242-compatible) |
-| `$DE1000-$DE1FFF` | | Gayle registers |
-| `$DFF000` | | custom chip registers |
-| `$E00000-$E7FFFF` | 512 KB | first half of a 1 MB Kickstart, or the extended ROM |
-| `$E90000` (assigned by AmigaOS) | 64 KB | Toccata sound card, Zorro II |
-| `$EC0000-$EFFFFF` | | audio buffer of the extra audio channel |
-| `$F80000-$FFFFFF` | 512 KB | Kickstart |
-| `$40000000-$40FFFFFF` | 16 MB | Zorro III board 1, on the SDRAM |
-| assigned by AmigaOS (`$50000000` with board 1 present) | 256 MB | Zorro III board 3, on the DDR3 |
+| Address                                                | Size         | What                                                |
+| ------------------------------------------------------ | ------------ | --------------------------------------------------- |
+| `$000000-$1FFFFF`                                      | 0.5-2 MB     | chip RAM                                            |
+| `$200000-$9FFFFF`                                      | 2, 4 or 8 MB | Zorro II fast RAM                                   |
+| `$A10000`                                              |              | HRTmon, when enabled                                |
+| `$B80000-$B8FFFF`                                      |              | RTG and Akiko registers                             |
+| `$BFD000`, `$BFE001`                                   |              | CIA-B, CIA-A                                        |
+| `$C00000-$D7FFFF`                                      | 0.5-1.5 MB   | slow RAM                                            |
+| `$DA0000-$DAFFFF`                                      |              | IDE (A600/A1200-style Gayle)                        |
+| `$DC0000-$DCFFFF`                                      |              | real-time clock (Oki MSM6242-compatible)            |
+| `$DE1000-$DE1FFF`                                      |              | Gayle registers                                     |
+| `$DFF000`                                              |              | custom chip registers                               |
+| `$E00000-$E7FFFF`                                      | 512 KB       | first half of a 1 MB Kickstart, or the extended ROM |
+| `$E90000` (assigned by AmigaOS)                        | 64 KB        | Toccata sound card, Zorro II                        |
+| `$EC0000-$EFFFFF`                                      |              | audio buffer of the extra audio channel             |
+| `$F80000-$FFFFFF`                                      | 512 KB       | Kickstart                                           |
+| `$40000000-$40FFFFFF`                                  | 16 MB        | Zorro III board 1, on the SDRAM                     |
+| assigned by AmigaOS (`$50000000` with board 1 present) | 256 MB       | Zorro III board 3, on the DDR3                      |
 
 The Zorro boards are autoconfig boards. The OS assigns their addresses, and
 the core decodes the DDR3 board and the Toccata card at whatever address the
@@ -92,11 +92,11 @@ announces the same size. Zorro III board 2 (a second 32 MB) exists only on
 
 Which boards are offered (OSD Memory page):
 
-| FAST | Boards: all | Boards: DDR3 only |
-|---|---|---|
-| none | none | DDR3 board, Toccata |
-| 2 MB / 4 MB | Zorro II 2/4 MB | DDR3 board, Toccata |
-| Maximum | Zorro II 8 MB, Zorro III board 1, DDR3 board, Toccata | DDR3 board, Toccata |
+| FAST        | Boards: all                                           | Boards: DDR3 only   |
+| ----------- | ----------------------------------------------------- | ------------------- |
+| none        | none                                                  | DDR3 board, Toccata |
+| 2 MB / 4 MB | Zorro II 2/4 MB                                       | DDR3 board, Toccata |
+| Maximum     | Zorro II 8 MB, Zorro III board 1, DDR3 board, Toccata | DDR3 board, Toccata |
 
 The Zorro III boards and the Toccata card in the "Maximum, all" cell need the
 saved configuration's CPU field to say 68020 (`cpu_config[1]`, the

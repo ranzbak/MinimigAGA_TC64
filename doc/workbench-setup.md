@@ -63,10 +63,10 @@ repository (by Alastair M. Robinson, LGPL 2.1).
 1. Install Picasso96 with its installer. When it asks for a card, pick any
    (the steps below assume PicassoIV). It creates a monitor file in
    `DEVS:Monitors`.
-2. Rename that monitor file (`PicassoIV`) to `Minimig`.
-3. Edit the icon's tool types: set `BOARDTYPE` to `minimig`.
-4. Copy `minimig.card` to `LIBS:Picasso96/`.
-5. Reboot, then run Picasso96Mode (Workbench → Prefs) to set up screen modes.
+1. Rename that monitor file (`PicassoIV`) to `Minimig`.
+1. Edit the icon's tool types: set `BOARDTYPE` to `minimig`.
+1. Copy `minimig.card` to `LIBS:Picasso96/`.
+1. Reboot, then run Picasso96Mode (Workbench → Prefs) to set up screen modes.
 
 **Add the MMU line.** With `68040.library` and `mmu.library` loaded, the MMU
 tables don't cover the RTG registers at `$B80000`, so the driver can't find
@@ -101,16 +101,16 @@ not yet tried on the board.)
 **Screen modes.** The HDMI output limits which modes give a stable picture.
 These worked on Paul's display (enter them in Picasso96Mode):
 
-| Resolution | Depth | Width | Height | Clock | il | ds | or | Framesize | BorderSize | pos | syncsize | syncpol | freq |
+| Resolution | Depth   | Width | Height | Clock | il  | ds  | or   | Framesize | BorderSize | pos | syncsize | syncpol | freq  |
 | ---------- | ------- | ----- | ------ | ----- | --- | --- | ---- | --------- | ---------- | --- | -------- | ------- | ----- |
-| 1024x768 | HiColor | 1024 | 768 | 56.72 | | | hor | 1279 | 8 | 0 | 64 | | 44kHz |
-| | | | | | | | vert | 802 | 0 | 18 | 8 | | 55Hz |
-| 800x600 | HiColor | 800 | 600 | 56.72 | | | hor | 1280 | 24 | 96 | 64 | | 44Khz |
-| | | | | | | | vert | 768 | 0 | 0 | 6 | | 57Hz |
-| 832x480 | 256Col | 832 | 480 | 28.36 | | | hor | 1012 | 0 | 55 | 64 | | 28kHz |
-| | | | | | | | vert | 560 | 0 | 38 | 8 | | 50hz |
-| 720x480 | HiColor | 720 | 480 | 28.36 | | | hor | 940 | 0 | 72 | 64 | | 30kHz |
-| | | | | | | | vert | 588 | 0 | 98 | 8 | | 51hz |
+| 1024x768   | HiColor | 1024  | 768    | 56.72 |     |     | hor  | 1279      | 8          | 0   | 64       |         | 44kHz |
+|            |         |       |        |       |     |     | vert | 802       | 0          | 18  | 8        |         | 55Hz  |
+| 800x600    | HiColor | 800   | 600    | 56.72 |     |     | hor  | 1280      | 24         | 96  | 64       |         | 44Khz |
+|            |         |       |        |       |     |     | vert | 768       | 0          | 0   | 6        |         | 57Hz  |
+| 832x480    | 256Col  | 832   | 480    | 28.36 |     |     | hor  | 1012      | 0          | 55  | 64       |         | 28kHz |
+|            |         |       |        |       |     |     | vert | 560       | 0          | 38  | 8        |         | 50hz  |
+| 720x480    | HiColor | 720   | 480    | 28.36 |     |     | hor  | 940       | 0          | 72  | 64       |         | 30kHz |
+|            |         |       |        |       |     |     | vert | 588       | 0          | 98  | 8        |         | 51hz  |
 
 Since October 2026 an RTG mode whose frame has 736 to 775 lines (the
 1280x720 modes below: 754 lines at 50 Hz, 757 at 60 Hz) is shown 1:1 (one
@@ -140,12 +140,12 @@ lines than the HD frame (750) needs a vertical sync position of 12 or more:
 the picture falls a few lines behind during the frame. The horizontal
 position does not move the picture (it is centred from the line's pixels).
 
-| Resolution | Depth | Width | Height | Clock | il | ds | or | Framesize | BorderSize | pos | syncsize | syncpol | freq |
-| ---------- | ------- | ----- | ------ | ----- | --- | --- | ---- | --------- | ---------- | --- | -------- | ------- | ----- |
-| 1280x720 | HiColor | 1280 | 720 | 56.72 | | | hor | 1504 | 0 | 96 | 64 | | 37.7kHz |
-| | | | | | | | vert | 754 | 0 | 12 | 5 | | 50Hz |
-| 1280x720 | 256Col | 1280 | 720 | 113.44 | | | hor | 2496 | 0 | 1088 | 64 | | 45.4kHz |
-| | | | | | | | vert | 757 | 0 | 12 | 5 | | 60Hz |
+| Resolution | Depth   | Width | Height | Clock  | il  | ds  | or   | Framesize | BorderSize | pos  | syncsize | syncpol | freq    |
+| ---------- | ------- | ----- | ------ | ------ | --- | --- | ---- | --------- | ---------- | ---- | -------- | ------- | ------- |
+| 1280x720   | HiColor | 1280  | 720    | 56.72  |     |     | hor  | 1504      | 0          | 96   | 64       |         | 37.7kHz |
+|            |         |       |        |        |     |     | vert | 754       | 0          | 12   | 5        |         | 50Hz    |
+| 1280x720   | 256Col  | 1280  | 720    | 113.44 |     |     | hor  | 2496      | 0          | 1088 | 64       |         | 45.4kHz |
+|            |         |       |        |        |     |     | vert | 757       | 0          | 12   | 5        |         | 60Hz    |
 
 **Things to know:**
 
@@ -190,11 +190,11 @@ AmigaOS uses it without a driver. As usual:
 
 The OSD's Memory page sets it. **FAST**:
 
-| Setting | Boards the Amiga gets |
-|---|---|
-| none | none |
-| 2 MB, 4 MB | a Zorro II board of that size |
-| Maximum | 8 MB Zorro II, 16 MB Zorro III on the SDRAM, 256 MB Zorro III on the DDR3, and the Toccata card |
+| Setting    | Boards the Amiga gets                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| none       | none                                                                                            |
+| 2 MB, 4 MB | a Zorro II board of that size                                                                   |
+| Maximum    | 8 MB Zorro II, 16 MB Zorro III on the SDRAM, 256 MB Zorro III on the DDR3, and the Toccata card |
 
 **Boards: DDR3 only** leaves out the Zorro II board and the SDRAM Zorro III
 board, so all fast RAM is on the DDR3. It's there to measure the DDR3 memory
@@ -218,7 +218,8 @@ priority. It keeps every board configured, which RTG needs.
 
 1. Copy `amiga_sw/DDR3First/DDR3First` to `C:`. To rebuild it, run `make`
    in that directory; it needs `vasmm68k_mot` and nothing else.
-2. In `S:Startup-Sequence`, add this line right after the `SetPatch` line:
+
+1. In `S:Startup-Sequence`, add this line right after the `SetPatch` line:
 
    ```text
    C:DDR3First
@@ -226,7 +227,8 @@ priority. It keeps every board configured, which RTG needs.
 
    It prints nothing. It returns WARN (5) when there's no DDR3 board, for
    example with FAST below Maximum, and the Startup-Sequence carries on.
-3. Reboot. SysInfo's memory list should show the 256 MB DDR3 board at
+
+1. Reboot. SysInfo's memory list should show the 256 MB DDR3 board at
    priority 10, above the other fast RAM, and SPEED should come out near
    0.88x.
 

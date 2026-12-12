@@ -61,7 +61,7 @@ Experimental and still under test. Seen on the board so far:
   cannot, and bytes are lost (ZMODEM recovers, but slowly). 57600 is clean:
   a full ADF over ZMODEM with one retry. Real Amigas had the same limit and
   used buffered serial hardware (A2232, GVP IO Extender, Silversurfer) for
-  115200. Chip slots Fast (OSD, Chipset page) makes short bursts at 115200
+  115200\. Chip slots Fast (OSD, Chipset page) makes short bursts at 115200
   clean, but not a transfer to disk.
 
 The 68040 has no hardware for some FPU instructions (sine, logarithms and so
@@ -78,11 +78,11 @@ repository root. Details and every option: [doc/building.md](doc/building.md).
 All supported boards carry the XC7A100T (`xc7a100tfgg676-2`). Pick the
 `BOARD` value for the build, and the flash part for step 6.
 
-| Core board | IO board | `BOARD` | Configuration flash (Vivado part) | Status |
-|---|---|---|---|---|
-| the older QMTech XC7A100T DDR3 core board | OpenAARS v5 | empty (or `qmtech`) | Micron MT25QL128, 16 MB (`mt25ql128-spi-x1_x2_x4`) | the shipping image |
-| QMTech core board, schematic V01 (2021-01-09) | OpenAARS v5 | `qmtech-v01` | Micron N25Q064A, 8 MB (`n25q64-3.3v-spi-x1_x2_x4`) | works; only the core LED differs, so the default image boots on it too |
-| QMTech core board V01 | OpenAARS v4 | `qmtech-v01-aars-v4` | N25Q064A, 8 MB | **not working yet**: no picture so far |
+| Core board                                    | IO board    | `BOARD`              | Configuration flash (Vivado part)                  | Status                                                                 |
+| --------------------------------------------- | ----------- | -------------------- | -------------------------------------------------- | ---------------------------------------------------------------------- |
+| the older QMTech XC7A100T DDR3 core board     | OpenAARS v5 | empty (or `qmtech`)  | Micron MT25QL128, 16 MB (`mt25ql128-spi-x1_x2_x4`) | the shipping image                                                     |
+| QMTech core board, schematic V01 (2021-01-09) | OpenAARS v5 | `qmtech-v01`         | Micron N25Q064A, 8 MB (`n25q64-3.3v-spi-x1_x2_x4`) | works; only the core LED differs, so the default image boots on it too |
+| QMTech core board V01                         | OpenAARS v4 | `qmtech-v01-aars-v4` | N25Q064A, 8 MB                                     | **not working yet**: no picture so far                                 |
 
 The MT25QL128 is confirmed on the older board; the N25Q064A is what the V01
 schematic lists. If your board differs, read the marking on the 8-pin flash
@@ -232,6 +232,7 @@ is the one in use.
   browse the sources. Don't press Run Synthesis, Run Implementation or
   Generate Bitstream there: build with the script. Close the project before a
   command-line build (both use `project_1`).
+
 - **Build from the GUI:** start Vivado with the build. It opens `project_1`,
   runs synthesis and implementation (Design Runs tab) and ends with
   `=== ALL DONE ===` in the Tcl Console and the implemented design open, for
@@ -244,9 +245,11 @@ is the one in use.
 
   A Vivado that is already running can run the build from its Tcl Console:
   [doc/building.md](doc/building.md#from-the-vivado-gui).
+
 - **Program the FPGA:** Flow Navigator → **Open Hardware Manager** → **Open
   Target** → **Auto Connect**, then **Program Device** → `xc7a100t_0`,
   Bitstream file `build/<name>/minimig_openaars_top.bit` → **Program**.
+
 - **Write the flash:** **Tools → Generate Memory Configuration File** (MCS,
   your board's flash part, SPIx4, the `.bit` at address 0), then in the
   Hardware Manager right-click `xc7a100t_0` → **Add Configuration Memory
@@ -267,15 +270,15 @@ several symptoms have a simple cause, such as a board that needs a power cycle.
 
 ## Documentation
 
-| Document | For | What's in it |
-|---|---|---|
-| [doc/getting-started.md](doc/getting-started.md) | users | SD card, first boot, OSD keys and menus |
-| [doc/workbench-setup.md](doc/workbench-setup.md) | users | Workbench HDF, 68040/FPU/MMU libraries, RTG, sound, clock, fast RAM |
-| [doc/troubleshooting.md](doc/troubleshooting.md) | users | symptom, cause, fix |
-| [doc/hardware.md](doc/hardware.md) | everyone | the emulated machine and its memory map |
-| [doc/building.md](doc/building.md) | developers | toolchains, bitstream and firmware builds, JTAG, flash |
-| [doc/simulation.md](doc/simulation.md) | developers | the test benches and how to run them |
-| [doc/build-program-test.md](doc/build-program-test.md) | developers | the detailed build, program and hardware-test runbook |
+| Document                                               | For        | What's in it                                                        |
+| ------------------------------------------------------ | ---------- | ------------------------------------------------------------------- |
+| [doc/getting-started.md](doc/getting-started.md)       | users      | SD card, first boot, OSD keys and menus                             |
+| [doc/workbench-setup.md](doc/workbench-setup.md)       | users      | Workbench HDF, 68040/FPU/MMU libraries, RTG, sound, clock, fast RAM |
+| [doc/troubleshooting.md](doc/troubleshooting.md)       | users      | symptom, cause, fix                                                 |
+| [doc/hardware.md](doc/hardware.md)                     | everyone   | the emulated machine and its memory map                             |
+| [doc/building.md](doc/building.md)                     | developers | toolchains, bitstream and firmware builds, JTAG, flash              |
+| [doc/simulation.md](doc/simulation.md)                 | developers | the test benches and how to run them                                |
+| [doc/build-program-test.md](doc/build-program-test.md) | developers | the detailed build, program and hardware-test runbook               |
 
 ## No warranty
 

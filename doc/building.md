@@ -11,16 +11,16 @@ QMTech XC7A100T build only.
 
 ## 1. Tools
 
-| Tool | Version | For |
-|---|---|---|
-| Vivado | **2023.2** (the project file is 2023.2) | synthesis, implementation, JTAG, flash, xsim |
-| git | any recent | the repository and its submodules |
-| xPack `riscv-none-elf-gcc` | **15.2.0-1** (pinned, installed by `tools/riscv/fetch-xpack.sh`) | the OSD firmware and its boot loader |
-| gcc, gcc-multilib, make, curl, mtools, dosfstools, fdisk | | the firmware's host tests and test card images |
-| `vasmm68k_mot` | vasm, Motorola syntax | 68k snippets in the firmware and the benches |
-| `xxd` | | firmware build |
-| Icarus Verilog | 12 | most simulations ([simulation.md](simulation.md)) |
-| python3 | 3.x | decoders and bench helpers |
+| Tool                                                     | Version                                                          | For                                               |
+| -------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------- |
+| Vivado                                                   | **2023.2** (the project file is 2023.2)                          | synthesis, implementation, JTAG, flash, xsim      |
+| git                                                      | any recent                                                       | the repository and its submodules                 |
+| xPack `riscv-none-elf-gcc`                               | **15.2.0-1** (pinned, installed by `tools/riscv/fetch-xpack.sh`) | the OSD firmware and its boot loader              |
+| gcc, gcc-multilib, make, curl, mtools, dosfstools, fdisk |                                                                  | the firmware's host tests and test card images    |
+| `vasmm68k_mot`                                           | vasm, Motorola syntax                                            | 68k snippets in the firmware and the benches      |
+| `xxd`                                                    |                                                                  | firmware build                                    |
+| Icarus Verilog                                           | 12                                                               | most simulations ([simulation.md](simulation.md)) |
+| python3                                                  | 3.x                                                              | decoders and bench helpers                        |
 
 ### Vivado 2023.2 on current Ubuntu
 
@@ -63,11 +63,11 @@ cd MinimigAGA_TC64
 
 In an existing clone, `git submodule update --init` does the same.
 
-| Submodule | What | Needed for |
-|---|---|---|
-| `lib/AP68040-faster` | the faster 68040 CPU core (repository AP68040, branch `minimig-56mhz`), the CPU of the default build | the bitstream; without it the build falls back to the pipelined core |
-| `lib/AP68040-pipelined` | the pipelined 68040 CPU core | the bitstream with `FASTER=0` |
-| `lib/AP68040` | the non-pipelined reference 68040 (branch `ap68040-reference` of the AP68040-pipelined repository); the core itself is no longer built | `ap040_bus16_adapter.v`, which the faster core's build (`FASTER`) and its `sim/ddr3_cpu` leg take from it, and the pipelined core's own `compat:` test legs |
+| Submodule               | What                                                                                                                                   | Needed for                                                                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/AP68040-faster`    | the faster 68040 CPU core (repository AP68040, branch `minimig-56mhz`), the CPU of the default build                                   | the bitstream; without it the build falls back to the pipelined core                                                                                        |
+| `lib/AP68040-pipelined` | the pipelined 68040 CPU core                                                                                                           | the bitstream with `FASTER=0`                                                                                                                               |
+| `lib/AP68040`           | the non-pipelined reference 68040 (branch `ap68040-reference` of the AP68040-pipelined repository); the core itself is no longer built | `ap040_bus16_adapter.v`, which the faster core's build (`FASTER`) and its `sim/ddr3_cpu` leg take from it, and the pipelined core's own `compat:` test legs |
 
 All submodule URLs are HTTPS (since commit 829167b), so no GitHub SSH key is
 needed. On 2026-09-25 each submodule's pinned commit was fetched from its
@@ -101,11 +101,11 @@ It stops if `project_1/` already exists; move the old one aside
 The `BOARD` environment variable picks the core board and the IO board. All
 three are the XC7A100T in the FGG676 package (`xc7a100tfgg676-2`).
 
-| `BOARD` | Core board | IO board | Status |
-|---|---|---|---|
-| unset (or `qmtech`) | the older QMTech XC7A100T core board | OpenAARS v5 | the shipping image |
-| `qmtech-v01` | QMTech core board, schematic V01 (2021-01-09) | OpenAARS v5 | only the core LED moves (T23). The board is wired like the older one (its PDF's header table is wrong in places), so the default build boots on it too |
-| `qmtech-v01-aars-v4` | the same V01 core board | OpenAARS v4 | **not working yet**: the first image showed no picture (2026-12-11); the SD card and SDRAM pin corrections made since are untested. No RTC, the floppy port is unused, and there is one UART: the control console on the CP2102N (no Amiga `SER:`) |
+| `BOARD`              | Core board                                    | IO board    | Status                                                                                                                                                                                                                                             |
+| -------------------- | --------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unset (or `qmtech`)  | the older QMTech XC7A100T core board          | OpenAARS v5 | the shipping image                                                                                                                                                                                                                                 |
+| `qmtech-v01`         | QMTech core board, schematic V01 (2021-01-09) | OpenAARS v5 | only the core LED moves (T23). The board is wired like the older one (its PDF's header table is wrong in places), so the default build boots on it too                                                                                             |
+| `qmtech-v01-aars-v4` | the same V01 core board                       | OpenAARS v4 | **not working yet**: the first image showed no picture (2026-12-11); the SD card and SDRAM pin corrections made since are untested. No RTC, the floppy port is unused, and there is one UART: the control console on the CP2102N (no Amiga `SER:`) |
 
 A board other than the default takes the constraint files of its directory
 (`fpga/openaars/aars_v5.0/xc7a100t_v01/` or
@@ -149,29 +149,29 @@ the script quietly builds the pipelined core instead (section 2).
 
 **Arguments** of `build_ap040.tcl`, in order:
 
-| # | Value above | Meaning |
-|---|---|---|
-| 1 | `$PWD/build/$N` | where the bitstream and reports go |
-| 2 | `0` | `1` adds the debug ILAs |
-| 3 | `$PWD` | the source tree to build |
-| 4 | `1` | posted stores in the data cache (`0` only for experiments) |
-| 5 | `20` | CPU clock divider: 20 = 113.4375 / 2 = 56.7 MHz, the default for the faster core (constraints `cpu_r2.xdc`); 30 = 113.4375 / 3 = 37.8 MHz is the pipelined core's (`FASTER=0`, `cpu.xdc`). Leave out arguments 5 and 6 for the core's default |
-| 6 | `1024` | CPU ILA depth (default 4096); use 1024 whenever argument 2 is `1` |
+| #   | Value above     | Meaning                                                                                                                                                                                                                                       |
+| --- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `$PWD/build/$N` | where the bitstream and reports go                                                                                                                                                                                                            |
+| 2   | `0`             | `1` adds the debug ILAs                                                                                                                                                                                                                       |
+| 3   | `$PWD`          | the source tree to build                                                                                                                                                                                                                      |
+| 4   | `1`             | posted stores in the data cache (`0` only for experiments)                                                                                                                                                                                    |
+| 5   | `20`            | CPU clock divider: 20 = 113.4375 / 2 = 56.7 MHz, the default for the faster core (constraints `cpu_r2.xdc`); 30 = 113.4375 / 3 = 37.8 MHz is the pipelined core's (`FASTER=0`, `cpu.xdc`). Leave out arguments 5 and 6 for the core's default |
+| 6   | `1024`          | CPU ILA depth (default 4096); use 1024 whenever argument 2 is `1`                                                                                                                                                                             |
 
 **Environment switches:**
 
-| Variable | Effect |
-|---|---|
-| `FASTER=0` | build the pipelined core (`lib/AP68040-pipelined`, the CPU switches below) instead of the faster core; pass divider `30` |
-| `FAST_DUAL=0`, `FAST_DC1ATC=0`, `FAST_BTIC=0`, `FAST_ICHIP=0` | the faster core without dual issue, the data ATC's own port, the BTIC, or code from chip RAM and ROM in the instruction cache (A/B legs; all default 1) |
-| `RV_DEBUG=1` | the LAB bitstream: the OSD host CPU with its RISC-V debug module |
-| `SDC_ILA=1` | adds the SD card path ILA; `SDC_ILA_DEPTH` (default 2048) is its depth |
-| `IMPL_EFFORT=high` | stronger placement and routing directives for this run |
-| `FASTRAM_ILA=0` | with ILAs on, keep only the CPU ILA (both don't fit in block RAM) |
-| `AP040_PIPE_DIR=<dir>` | build the pipelined core from another checkout |
-| `STOP_AFTER_ROUTE=1` | stop before writing a bitstream (timing experiments) |
-| `BOARD=qmtech-v01` | QMTech core board of schematic V01 2021-01-09 (N25Q064A flash, 2 LEDs) with OpenAARS v5: the files in `fpga/openaars/aars_v5.0/xc7a100t_v01/` replace their namesakes (only the core LED, T23: the board is otherwise wired like the older core, and the default build boots on it) |
-| `BOARD=qmtech-v01-aars-v4` | The same V01 core board on OpenAARS v4: the files in `fpga/openaars/aars_v4.0/xc7a100t_v01/` (the v4 header wiring; not yet working: no picture on 2026-12-11, SD and SDRAM pins corrected since). The CP2102N carries the control console (UART 1); Amiga SER: and the RTC have no connection; the floppy port stays unused |
+| Variable                                                      | Effect                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FASTER=0`                                                    | build the pipelined core (`lib/AP68040-pipelined`, the CPU switches below) instead of the faster core; pass divider `30`                                                                                                                                                                                                     |
+| `FAST_DUAL=0`, `FAST_DC1ATC=0`, `FAST_BTIC=0`, `FAST_ICHIP=0` | the faster core without dual issue, the data ATC's own port, the BTIC, or code from chip RAM and ROM in the instruction cache (A/B legs; all default 1)                                                                                                                                                                      |
+| `RV_DEBUG=1`                                                  | the LAB bitstream: the OSD host CPU with its RISC-V debug module                                                                                                                                                                                                                                                             |
+| `SDC_ILA=1`                                                   | adds the SD card path ILA; `SDC_ILA_DEPTH` (default 2048) is its depth                                                                                                                                                                                                                                                       |
+| `IMPL_EFFORT=high`                                            | stronger placement and routing directives for this run                                                                                                                                                                                                                                                                       |
+| `FASTRAM_ILA=0`                                               | with ILAs on, keep only the CPU ILA (both don't fit in block RAM)                                                                                                                                                                                                                                                            |
+| `AP040_PIPE_DIR=<dir>`                                        | build the pipelined core from another checkout                                                                                                                                                                                                                                                                               |
+| `STOP_AFTER_ROUTE=1`                                          | stop before writing a bitstream (timing experiments)                                                                                                                                                                                                                                                                         |
+| `BOARD=qmtech-v01`                                            | QMTech core board of schematic V01 2021-01-09 (N25Q064A flash, 2 LEDs) with OpenAARS v5: the files in `fpga/openaars/aars_v5.0/xc7a100t_v01/` replace their namesakes (only the core LED, T23: the board is otherwise wired like the older core, and the default build boots on it)                                          |
+| `BOARD=qmtech-v01-aars-v4`                                    | The same V01 core board on OpenAARS v4: the files in `fpga/openaars/aars_v4.0/xc7a100t_v01/` (the v4 header wiring; not yet working: no picture on 2026-12-11, SD and SDRAM pins corrected since). The CP2102N carries the control console (UART 1); Amiga SER: and the RTC have no connection; the floppy port stays unused |
 
 **CPU switches of the pipelined core** (only with `FASTER=0`; the faster core
 ignores them). Without any of them the build is the configuration the
@@ -180,19 +180,19 @@ pipelined core's board images ran (since 2026-10-05, build/stage_r04mis): MMU an
 `BTB`, `MISPLIT`, `POST_CHIP`, `POST_CI` and `CWF` `0`. Set one to `0` (e.g. `COPYBACK=0`) for an A/B; the
 build log's `PIPELINED build from` line lists what the run used.
 
-| Variable | Default | Effect |
-|---|---|---|
-| `AP040_PIPE_MMU` / `AP040_PIPE_FPU` | 1 | the MMU / the FPU (`0`: a 68LC040, or no MMU) |
-| `STORE_BUF` | 1 | posted stores (findings/storebuf) |
-| `FWD`, `RAS` | 1 | store-to-load forwarding, return-address stack |
-| `PRECISE`, `SB_MMU` | 1 | address-precise fast reads; posting with translation on |
-| `COPYBACK` | 1 | the copyback data cache (CM = 01 pages on the DDR3 board) |
-| `LDX`, `BTFN` | 1 | late-operand load dispatch; forward branches guessed not taken |
-| `DFP_MIS` | 1 | misaligned accesses served from the data cache |
-| `WALLOC` | 1 | write-allocate: a copyback store miss fills its line (needs `COPYBACK`) |
-| `BTB`, `MISPLIT` | 0 | branch target buffer; misaligned split (both off: not board-proven) |
-| `POST_CHIP`, `POST_CI` | 0 | with the MMU on, stores to chip RAM (`POST_CHIP=1`) and to cache-inhibited pages (`POST_CI=1`: CM = 11 -- MuFastChip, a demo's DTT0 = $0000C060; `2`: CM = 10 as well) posted too (findings/postchip; not board-proven) |
-| `CWF` | 0 | critical-word-first data-cache line fills with early restart: a read miss fetches the missed longword first, the CPU goes on when it arrives and the line finishes in the background (M68040UM 4.6.1; not board-proven) |
+| Variable                            | Default | Effect                                                                                                                                                                                                                  |
+| ----------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AP040_PIPE_MMU` / `AP040_PIPE_FPU` | 1       | the MMU / the FPU (`0`: a 68LC040, or no MMU)                                                                                                                                                                           |
+| `STORE_BUF`                         | 1       | posted stores (findings/storebuf)                                                                                                                                                                                       |
+| `FWD`, `RAS`                        | 1       | store-to-load forwarding, return-address stack                                                                                                                                                                          |
+| `PRECISE`, `SB_MMU`                 | 1       | address-precise fast reads; posting with translation on                                                                                                                                                                 |
+| `COPYBACK`                          | 1       | the copyback data cache (CM = 01 pages on the DDR3 board)                                                                                                                                                               |
+| `LDX`, `BTFN`                       | 1       | late-operand load dispatch; forward branches guessed not taken                                                                                                                                                          |
+| `DFP_MIS`                           | 1       | misaligned accesses served from the data cache                                                                                                                                                                          |
+| `WALLOC`                            | 1       | write-allocate: a copyback store miss fills its line (needs `COPYBACK`)                                                                                                                                                 |
+| `BTB`, `MISPLIT`                    | 0       | branch target buffer; misaligned split (both off: not board-proven)                                                                                                                                                     |
+| `POST_CHIP`, `POST_CI`              | 0       | with the MMU on, stores to chip RAM (`POST_CHIP=1`) and to cache-inhibited pages (`POST_CI=1`: CM = 11 -- MuFastChip, a demo's DTT0 = $0000C060; `2`: CM = 10 as well) posted too (findings/postchip; not board-proven) |
+| `CWF`                               | 0       | critical-word-first data-cache line fills with early restart: a read miss fetches the missed longword first, the CPU goes on when it arrives and the line finishes in the background (M68040UM 4.6.1; not board-proven) |
 
 Without `AP040_PIPE_DIR`, the script uses the `lib/AP68040-pipelined`
 submodule. It sets its options on the project for the one run and clears them
@@ -219,8 +219,7 @@ shows the progress; the Tcl Console is busy until the end) and finishes with
 `=== ALL DONE ===` in the Tcl Console and the implemented design open.
 
 **From the Tcl Console of a running Vivado.** Start Vivado with the same
-environment (`env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C
-/opt/Xilinx/Vivado/2023.2/bin/vivado`). The script opens `project_1` itself,
+environment (`env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C /opt/Xilinx/Vivado/2023.2/bin/vivado`). The script opens `project_1` itself,
 so no project may be open: on the Welcome page, or after **File → Project →
 Close**. Then, in the Tcl Console (`/path/to/MinimigAGA_TC64` is your clone):
 
@@ -343,20 +342,20 @@ The constraints set the configuration to 4-bit SPI (`SPI_BUSWIDTH 4`) at
 flash chip. When in doubt, read its marking on your board. The parts, with their names in
 Vivado 2023.2's flash list (`data/xicom/xicom_cfgmem_part_table.csv`):
 
-| Core board | Flash | Vivado part | Size |
-|---|---|---|---|
-| the older QMTech XC7A100T (default `BOARD`) | Micron **MT25QL128** (confirmed on the board) | `mt25ql128-spi-x1_x2_x4` (also listed as `n25q128-3.3v`) | 16 MB |
-| V01 (`BOARD=qmtech-v01`, `qmtech-v01-aars-v4`) | Micron **N25Q064A** (V01 schematic) | `n25q64-3.3v-spi-x1_x2_x4` | 8 MB |
+| Core board                                     | Flash                                         | Vivado part                                              | Size  |
+| ---------------------------------------------- | --------------------------------------------- | -------------------------------------------------------- | ----- |
+| the older QMTech XC7A100T (default `BOARD`)    | Micron **MT25QL128** (confirmed on the board) | `mt25ql128-spi-x1_x2_x4` (also listed as `n25q128-3.3v`) | 16 MB |
+| V01 (`BOARD=qmtech-v01`, `qmtech-v01-aars-v4`) | Micron **N25Q064A** (V01 schematic)           | `n25q64-3.3v-spi-x1_x2_x4`                               | 8 MB  |
 
 1. **Tools → Generate Memory Configuration File**: format MCS, memory part the
    board's flash (table above), interface SPIx4, load the `.bit` at address
    `0x00000000`, write for example `build/$N/minimig_openaars_top.mcs`.
-2. **Open Hardware Manager → Open Target → Auto Connect.**
-3. Right-click the `xc7a100t_0` device → **Add Configuration Memory Device** →
+1. **Open Hardware Manager → Open Target → Auto Connect.**
+1. Right-click the `xc7a100t_0` device → **Add Configuration Memory Device** →
    the same part.
-4. **Program Configuration Memory Device** with the `.mcs`, with Erase,
+1. **Program Configuration Memory Device** with the `.mcs`, with Erase,
    Program and Verify ticked.
-5. When it reports success, power-cycle the board and check it boots the new
+1. When it reports success, power-cycle the board and check it boots the new
    image.
 
 **From the command line:** no flash script is committed. The README's quick
@@ -411,8 +410,7 @@ when the file's lock-step trailer names this bitstream's SD card peripheral
 (otherwise it stops with **FIRMWARE MISMATCH**, white on red, on the screen, a
 message on the UART and a cyan screen). The firmware is the same for every
 `BOARD`. The name
-is written once, in `fw/ctrl/fwname.mk`, for both builds; `make -C fw/ctrl
-check` fails if the committed boot loader looks for another one. Bitstreams
+is written once, in `fw/ctrl/fwname.mk`, for both builds; `make -C fw/ctrl check` fails if the committed boot loader looks for another one. Bitstreams
 from before the SD card peripheral load `RV32OSDA.BIN` instead, so one card
 can hold the firmware of both. Rebuilding it
 (`make -C fw/ctrl_boot`) reproduces the committed `OSDBoot_rv.bin` and
