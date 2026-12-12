@@ -194,7 +194,7 @@ The OSD's Memory page sets it. **FAST**:
 |---|---|
 | none | none |
 | 2 MB, 4 MB | a Zorro II board of that size |
-| Maximum | 8 MB Zorro II, 16 MB Zorro III on the SDRAM, 16 MB Zorro III on the DDR3, and the Toccata card |
+| Maximum | 8 MB Zorro II, 16 MB Zorro III on the SDRAM, 256 MB Zorro III on the DDR3, and the Toccata card |
 
 **Boards: DDR3 only** leaves out the Zorro II board and the SDRAM Zorro III
 board, so all fast RAM is on the DDR3. It's there to measure the DDR3 memory
@@ -226,7 +226,7 @@ priority. It keeps every board configured, which RTG needs.
 
    It prints nothing. It returns WARN (5) when there's no DDR3 board, for
    example with FAST below Maximum, and the Startup-Sequence carries on.
-3. Reboot. SysInfo's memory list should show the 16 MB DDR3 board at
+3. Reboot. SysInfo's memory list should show the 256 MB DDR3 board at
    priority 10, above the other fast RAM, and SPEED should come out near
    0.88x.
 

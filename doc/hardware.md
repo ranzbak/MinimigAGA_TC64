@@ -10,7 +10,7 @@ but that haven't been tried on the board are marked (unverified).
 | Part | Where | Used for |
 |---|---|---|
 | Xilinx XC7A100T (xc7a100tfgg676-2) | QMTech core board | everything below |
-| DDR3, 256 MB (MT41K128M16) | QMTech core board | one Zorro III fast RAM board (16 MB of it) |
+| DDR3, 256 MB (MT41K128M16) | QMTech core board | one Zorro III fast RAM board, all 256 MB |
 | 16-bit SDRAM, 32 MB | OpenAARS IO board | chip, slow, Kickstart and most fast RAM (the simulation uses the AS4C16M16SA model) |
 | ADV7511 | IO board | HDMI transmitter, set up over I2C by the OSD firmware |
 | MAX9850 | IO board | headphone output, fed over I2S |
@@ -80,12 +80,15 @@ both). It can't be switched to another CPU.
 | `$EC0000-$EFFFFF` | | audio buffer of the extra audio channel |
 | `$F80000-$FFFFFF` | 512 KB | Kickstart |
 | `$40000000-$40FFFFFF` | 16 MB | Zorro III board 1, on the SDRAM |
-| assigned by AmigaOS (`$41000000` in simulation) | 16 MB | Zorro III board 3, on the DDR3 |
+| assigned by AmigaOS (`$50000000` with board 1 present) | 256 MB | Zorro III board 3, on the DDR3 |
 
 The Zorro boards are autoconfig boards. The OS assigns their addresses, and
 the core decodes the DDR3 board and the Toccata card at whatever address the
-OS gave them. Zorro III board 2 (a second 32 MB) exists only on 64 MB
-platforms, not on this board.
+OS gave them. A Zorro III board starts on a multiple of its own size, so the
+256 MB DDR3 board sits on a 256 MB boundary. Its size is `Z3RAM3_SIZE_LOG2`
+in `rtl/soc/minimig_openaars_top.v` (28 = 256 MB); the autoconfig ROM
+announces the same size. Zorro III board 2 (a second 32 MB) exists only on
+64 MB platforms, not on this board.
 
 Which boards are offered (OSD Memory page):
 
