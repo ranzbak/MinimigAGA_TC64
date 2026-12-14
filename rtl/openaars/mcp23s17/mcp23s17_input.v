@@ -43,7 +43,29 @@ REG_ADR_INTCAPA = 8'h10, // Latched GPIO registers
 REG_ADR_INTCAPB = 8'h11,
 REG_ADR_GPIOA   = 8'h12, // GPIO registers
 REG_ADR_GPIOB   = 8'h13,
-REG_ADR_IOCON   = 8'h0A; // Configuration register
+REG_ADR_IOCON   = 8'h0A, // Configuration register
+REG_ADR_IPOLA   = 8'h02, // Input polarity (1 = the pin reads inverted)
+REG_ADR_IPOLB   = 8'h03,
+REG_ADR_IOCON_B1 = 8'h05; // IOCON when the chip is in BANK=1 (GPINTENB in BANK=0)
+
+// The chip keeps every register until its OWN power-on reset (its RESET pin
+// is tied high on the board): an FPGA reset or reload does not clear them,
+// so the init must set every one it relies on, and every write must reach
+// the chip.  Found 2026-12-14 on the v4 board (right mouse button held, only
+// a power-off cleared it): the chip read port A as 0E -- GPA0 (nothing on
+// it) and GPA4-7 low with the pull-ups on, i.e. IODIRA had those pins as
+// OUTPUTS driving OLATA = 0.  The init's FIRST transfer is the IODIRA write,
+// and cs had no initial or reset value: after a load, and after a reset in
+// the middle of a transfer (most of the time), that write went out without a
+// CS edge of its own and the chip never took it -- so IODIRA was never
+// written, and a bad value in it stayed until power-off.  (How it got there
+// is not known: a glitch on the SPI lines at power-up or a hot plug.)  Now:
+//  - cs starts and resets high, so every transfer has its CS edge;
+//  - IOCON is written at its BANK=1 address first (a chip in BANK=1 maps
+//    0x05 to IOCON, and the old INTENB = FF write there kept it in BANK=1),
+//    then at its BANK=0 one; both polarity registers are cleared;
+//  - the whole init is redone every ~0.6 s, so a register the chip loses at
+//    run time comes back too.
 
 // MCP23S17 Config values
 localparam [7:0]
@@ -103,15 +125,44 @@ ST_SET_INTENB  = 4,
 ST_SET_GPPUA   = 5,
 ST_SET_GPPUB   = 6,
 ST_SET_IOCON   = 7,
+ST_SET_IPOLA   = 8,
+ST_SET_IPOLB   = 9,
 ST_WAITINT     = 10,
 ST_READ_GPIOA  = 11,
 ST_READ_GPIOB  = 12,
-ST_DONE        = 13;
+ST_DONE        = 13,
+ST_RB0         = 14, // .. ST_RB0 + 7: the read-back after a reset
+ST_SET_IOCON_B1 = 22;
 
 reg [4:0] mcp_state;
 initial begin
     mcp_state = ST_IDLE;
+    cs = 1'b1;
 end
+
+// Read-back of the chip's registers before the init rewrites them, after
+// every reset (rb_last) and after the FPGA is loaded (rb_first, kept): 8
+// bytes, byte i (bits 8i+7:8i) = the address rb_addr(i).  A lab debug core
+// (ILA) reads them; nothing else does.
+function [7:0] rb_addr;
+    input [2:0] i;
+    case (i)
+        0: rb_addr = 8'h0A; // IOCON (BANK=0)
+        1: rb_addr = 8'h05; // IOCON (BANK=1), GPINTENB (BANK=0)
+        2: rb_addr = 8'h02; // IPOLA (BANK=0), GPINTENA (BANK=1)
+        3: rb_addr = 8'h03; // IPOLB (BANK=0), DEFVALA (BANK=1)
+        4: rb_addr = 8'h0C; // GPPUA (BANK=0)
+        5: rb_addr = 8'h01; // IODIRB (BANK=0), IPOLA (BANK=1)
+        6: rb_addr = 8'h12; // GPIOA (BANK=0), GPINTENB (BANK=1)
+        default: rb_addr = 8'h00; // IODIRA (both)
+    endcase
+endfunction
+(* dont_touch = "true" *) reg [63:0] rb_first = 64'h0;
+(* dont_touch = "true" *) reg [63:0] rb_last  = 64'h0;
+(* dont_touch = "true" *) reg        rb_have  = 1'b0;
+// the re-init period: 2^REINIT_BITS port A + B read pairs (~37 us each)
+parameter integer REINIT_BITS = 14;
+reg [REINIT_BITS-1:0] reinit_cnt = 0;
 
 //// SPI Master ////
 // CLKS_PER_HALF_BIT sets WHERE MISO is sampled, not just the SCK rate.
@@ -325,17 +376,38 @@ endtask
 always @(posedge clk) begin
     case (mcp_state)
         ST_IDLE: begin
-            mcp_state <= ST_SET_IODIRA;
+            mcp_state <= ST_RB0;
             // st_done <= 0;
         end
+        ST_RB0, ST_RB0 + 1, ST_RB0 + 2, ST_RB0 + 3, ST_RB0 + 4, ST_RB0 + 5, ST_RB0 + 6, ST_RB0 + 7: begin
+            read_mcp(rb_addr(mcp_state - ST_RB0), 1,
+                     mcp_state == ST_RB0 + 7 ? ST_SET_IOCON_B1 : mcp_state + 5'd1,
+                     st_data, st_seq, st_dv);
+            if (st_dv && st_seq == 5'h01) begin
+                rb_last[(mcp_state - ST_RB0) * 8 +: 8] <= st_data;
+                if (!rb_have)
+                    rb_first[(mcp_state - ST_RB0) * 8 +: 8] <= st_data;
+                if (mcp_state == ST_RB0 + 7)
+                    rb_have <= 1'b1;
+            end
+        end
+        ST_SET_IOCON_B1: begin
+            write_mcp(REG_ADR_IOCON_B1, REG_VAL_IOCON, ST_SET_IOCON);
+        end
         ST_SET_IOCON: begin
-            write_mcp(REG_ADR_IOCON, REG_VAL_IOCON, ST_WAITINT);
+            write_mcp(REG_ADR_IOCON, REG_VAL_IOCON, ST_SET_IODIRA);
         end
         ST_SET_IODIRA: begin
             write_mcp(REG_ADR_IODIRA, REG_VAL_IODIRA, ST_SET_IODIRB);
         end
         ST_SET_IODIRB: begin
-            write_mcp(REG_ADR_IODIRB, REG_VAL_IODIRB, ST_SET_INTENA);
+            write_mcp(REG_ADR_IODIRB, REG_VAL_IODIRB, ST_SET_IPOLA);
+        end
+        ST_SET_IPOLA: begin
+            write_mcp(REG_ADR_IPOLA, 8'h00, ST_SET_IPOLB);
+        end
+        ST_SET_IPOLB: begin
+            write_mcp(REG_ADR_IPOLB, 8'h00, ST_SET_INTENA);
         end
         ST_SET_INTENA: begin
             write_mcp(REG_ADR_INTENA, REG_VAL_INTENA, ST_SET_INTENB);
@@ -347,11 +419,12 @@ always @(posedge clk) begin
             write_mcp(REG_ADR_GPPUA, REG_VAL_GPPUA, ST_SET_GPPUB);
         end
         ST_SET_GPPUB: begin
-            write_mcp(REG_ADR_GPPUB, REG_VAL_GPPUB, ST_SET_IOCON);
+            write_mcp(REG_ADR_GPPUB, REG_VAL_GPPUB, ST_WAITINT);
         end
         ST_WAITINT: begin
             //if(inta_s)
-            mcp_state <= ST_READ_GPIOA;
+            reinit_cnt <= reinit_cnt + 1'b1;
+            mcp_state <= &reinit_cnt ? ST_SET_IOCON_B1 : ST_READ_GPIOA;
         end
         ST_READ_GPIOA: begin
             read_mcp(REG_ADR_GPIOA, 1, ST_READ_GPIOB, st_data, st_seq, st_dv);
@@ -374,6 +447,14 @@ always @(posedge clk) begin
     if(rst) begin
         // Reset state machine
         mcp_state <= ST_IDLE;
+        // End any transfer: the next one starts with a CS edge (with CS left
+        // low the chip took the new bytes as the rest of the cut-off one)
+        cs <= 1'b1;
+        st_wait <= 1'b0;
+        TX_DV <= 1'b0;
+        tx_pos <= 4'b0;
+        rx_pos <= 5'b0;
+        reinit_cnt <= 0;
         // Output all high, no switches activated
         joya_raw <= 8'hff;
         joyb_raw <= 8'hff;

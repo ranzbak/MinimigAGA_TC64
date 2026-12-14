@@ -156,6 +156,13 @@ set ::sdc_ila_probes {
     bridge  cmd_since     2 T {{*SDCGAYLE1 cmd_since_reg[%d] {0 1}}}
     bridge  etog          1 T {{*SDCGAYLE1 etog_reg {}}}
 }
+# SDC_ILA_PROBES=<file>: a probe table of the same form that replaces this one
+# (a lab core on other registers, same clock and tooling)
+if {[info exists ::env(SDC_ILA_PROBES)] && $::env(SDC_ILA_PROBES) ne ""} {
+    set fh [open $::env(SDC_ILA_PROBES) r]
+    set ::sdc_ila_probes [read $fh]
+    close $fh
+}
 
 # The names of <nets>, a bus bit as its bus (cnt_reg[3] -> cnt_reg[*]).
 proc sdc_ila__names {nets} {

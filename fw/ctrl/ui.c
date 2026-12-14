@@ -813,6 +813,27 @@ static void ui_open(void)
 	dirty = 0;
 	osd2_flush();
 	ui_window();
+#ifdef IN_DIAG_TOAST
+	/* lab build: the core's input diagnostic (rtl/minimig/userio.v,
+	   OSD_CMD_VERSION bytes 6-9) as a 10 s toast at every open */
+	{
+		static const char hx[] = "0123456789ABCDEF";
+		char t[] = "IN 6:.. 7:.. 8:.. 9:..";
+		unsigned i, b;
+		EnableOsd();
+		SPI(OSD_CMD_VERSION);
+		for (i = 0; i < 6; i++)
+			SPI_reply();
+		for (i = 0; i < 4; i++) {
+			b = SPI_reply();
+			t[5 + 5 * i] = hx[b >> 4];
+			t[6 + 5 * i] = hx[b & 15];
+		}
+		DisableOsd();
+		ui_toast(t);
+		toast_timer = GetTimer(UI_T(10000));
+	}
+#endif
 }
 
 void ui_close(void)
