@@ -1,11 +1,30 @@
 # Write a bitstream to the core board's configuration flash over JTAG, verify
 # it, and boot the FPGA from it:
-#   tools/vivado/viv -mode batch -nolog -nojournal -source tools/vivado/flash.tcl \
-#       -tclargs <bitstream> <Vivado flash part> <flash size in MB>
-# The part and size per core board: doc/building.md, "Choose the board".  The
-# .mcs is written next to the bitstream.
-if {[llength $argv] != 3} { error "usage: flash.tcl <bitstream> <Vivado flash part> <flash size in MB>" }
-lassign $argv bit part size
+#   BOARD=<as for the build> tools/vivado/viv -mode batch -nolog -nojournal \
+#       -source tools/vivado/flash.tcl -tclargs <bitstream> [<Vivado flash part> <size in MB>]
+# The flash part comes from BOARD (doc/building.md, "Choose the board"); give
+# part and size only for a board with another flash chip.  The .mcs is
+# written next to the bitstream.
+set board [expr {[info exists ::env(BOARD)] && $::env(BOARD) ne "" ? $::env(BOARD) : "qmtech"}]
+# both confirmed on the boards (2026-12-14)
+set board_flash {
+    qmtech             {mt25ql128-spi-x1_x2_x4 16}
+    qmtech-aars-v4     {mt25ql128-spi-x1_x2_x4 16}
+    qmtech-v01         {n25q64-3.3v-spi-x1_x2_x4 8}
+    qmtech-v01-aars-v4 {n25q64-3.3v-spi-x1_x2_x4 8}
+}
+switch [llength $argv] {
+    1 {
+        if {![dict exists $board_flash $board]} {
+            error "flash.tcl: BOARD='$board': must be one of [dict keys $board_flash], or pass part and size"
+        }
+        set bit [lindex $argv 0]
+        lassign [dict get $board_flash $board] part size
+    }
+    3 { lassign $argv bit part size }
+    default { error "usage: flash.tcl <bitstream> \[<Vivado flash part> <flash size in MB>\]" }
+}
+puts "=== flash.tcl: BOARD $board, flash $part, $size MB ==="
 if {![file exists $bit]} { error "no bitstream $bit" }
 set mcs [file rootname $bit].mcs
 write_cfgmem -force -format mcs -size $size -interface SPIx4 \

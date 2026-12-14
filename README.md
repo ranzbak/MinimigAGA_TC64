@@ -170,20 +170,17 @@ No picture after a JTAG load can just mean the board wants a power cycle
 
 Only flash an image that worked when loaded over JTAG. This converts the
 bitstream to an `.mcs` file next to it, then writes, verifies and boots the
-flash over JTAG. Pass your board's flash part and its size in MB from
-[doc/building.md](doc/building.md#choose-the-board):
+flash over JTAG. The flash part comes from `BOARD` (step 3, same shell):
 
 ```bash
-# the older QMTech board; a V01 board: n25q64-3.3v-spi-x1_x2_x4 8
 tools/vivado/viv -mode batch -nolog -nojournal -source tools/vivado/flash.tcl \
-    -tclargs $PWD/build/$N/minimig_openaars_top.bit mt25ql128-spi-x1_x2_x4 16 \
+    -tclargs $PWD/build/$N/minimig_openaars_top.bit \
     2>&1 | tee build/flash.log | grep -E "^===|ERROR"
 ```
 
-It ends with `=== FLASHED and verified ... ===` and the board starts from the
-flash. Power-cycle it once to check. `tools/vivado/flash.tcl` is the standard
-Vivado flash sequence and has not yet been run on the project's boards; the
-GUI way below is the one in use.
+It prints the flash part it uses and ends with `=== FLASHED and verified ... ===`;
+the board starts from the flash. Power-cycle it once to check. For a board with
+another flash chip, add its Vivado part and size in MB after the bitstream.
 
 ### 7. The same in the Vivado GUI
 

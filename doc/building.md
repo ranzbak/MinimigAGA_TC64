@@ -121,8 +121,7 @@ the buttons and the card detect): no RTC, the floppy port is unused, and there
 is one UART, the control console on the CP2102N (no Amiga `SER:`). The SDRAM
 clock runs at -144 degrees on v4 (the v4 board's own value), -121.5 on v5.
 
-The MT25QL128 is confirmed on the older board; the N25Q064A is what the V01
-schematic lists. If your board differs, read the marking on the 8-pin flash
+Both flash parts are confirmed on the boards. If your board differs, read the marking on the 8-pin flash
 chip next to the FPGA and pick that part in Vivado.
 
 The pins of the boards not yet tried come from the proven ones: each core-board
@@ -360,18 +359,19 @@ and RTG should only be judged after a cold start. See
 
 ## 5. Writing the flash (permanent)
 
-The project's boards get their image for good in the Vivado GUI's Hardware
-Manager, below. Only flash an image that has worked when loaded over JTAG.
+The image goes into the core board's flash for good from the command line or
+from the Vivado GUI's Hardware Manager, below. Only flash an image that has
+worked when loaded over JTAG.
 
 The constraints set the configuration to 4-bit SPI (`SPI_BUSWIDTH 4`) at
 3.3 V (`fpga/openaars/aars_v5.0/xc7a100t/generic.xdc`); they don't name the
 flash chip. When in doubt, read its marking on your board. The parts, with their names in
 Vivado 2023.2's flash list (`data/xicom/xicom_cfgmem_part_table.csv`):
 
-| Core board                                                    | Flash                                         | Vivado part                                              | Size  |
-| ------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------- | ----- |
-| the older QMTech XC7A100T (default `BOARD`, `qmtech-aars-v4`) | Micron **MT25QL128** (confirmed on the board) | `mt25ql128-spi-x1_x2_x4` (also listed as `n25q128-3.3v`) | 16 MB |
-| V01 (`BOARD=qmtech-v01`, `qmtech-v01-aars-v4`)                | Micron **N25Q064A** (V01 schematic)           | `n25q64-3.3v-spi-x1_x2_x4`                               | 8 MB  |
+| Core board                                                    | Flash                | Vivado part                                              | Size  |
+| ------------------------------------------------------------- | -------------------- | -------------------------------------------------------- | ----- |
+| the older QMTech XC7A100T (default `BOARD`, `qmtech-aars-v4`) | Micron **MT25QL128** | `mt25ql128-spi-x1_x2_x4` (also listed as `n25q128-3.3v`) | 16 MB |
+| V01 (`BOARD=qmtech-v01`, `qmtech-v01-aars-v4`)                | Micron **N25Q064A**  | `n25q64-3.3v-spi-x1_x2_x4`                               | 8 MB  |
 
 1. **Tools → Generate Memory Configuration File**: format MCS, memory part the
    board's flash (table above), interface SPIx4, load the `.bit` at address
@@ -384,21 +384,21 @@ Vivado 2023.2's flash list (`data/xicom/xicom_cfgmem_part_table.csv`):
 1. When it reports success, power-cycle the board and check it boots the new
    image.
 
-**From the command line**, with the part and size from the table (this is
-the older board; a V01: `n25q64-3.3v-spi-x1_x2_x4 8`):
+**From the command line**, with `BOARD` set as for the build (the script
+takes the part and size from the table above):
 
 ```bash
-tools/vivado/viv -mode batch -nolog -nojournal -source tools/vivado/flash.tcl \
-    -tclargs $PWD/build/$N/minimig_openaars_top.bit mt25ql128-spi-x1_x2_x4 16 \
+BOARD=$BOARD tools/vivado/viv -mode batch -nolog -nojournal -source tools/vivado/flash.tcl \
+    -tclargs $PWD/build/$N/minimig_openaars_top.bit \
     2>&1 | tee build/flash.log | grep -E "^===|ERROR"
 ```
 
-It ends with `=== FLASHED and verified ... ===`. `tools/vivado/flash.tcl`
-runs `write_cfgmem` (`-size` 16 or 8, `-interface SPIx4`, the `.bit` at
+It prints the part it uses and ends with `=== FLASHED and verified ... ===`.
+For a board with another flash chip, pass its Vivado part and size in MB after
+the bitstream. `tools/vivado/flash.tcl` runs `write_cfgmem` (`-size` 16 or 8, `-interface SPIx4`, the `.bit` at
 `0x00000000`, the `.mcs` next to it), then the Hardware Manager's own sequence
 (`create_hw_cfgmem` with the part, `program_hw_cfgmem` with erase, program and
-verify, then `boot_hw_device`). It is Vivado's standard sequence and has not
-yet been run on the board.
+verify, then `boot_hw_device`). Run on both core boards (2026-12-14).
 
 ## 6. Building the OSD firmware
 
