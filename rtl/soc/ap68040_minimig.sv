@@ -164,6 +164,9 @@ ap68040 #(
 	.br_n(), .bg_n(1'b0), .bb_n_i(1'b1), .bb_n_o(), .bb_oe(),
 	.rsto_n(rsto_n), .cdis_n(1'b1), .mdis_n(1'b1), .ipend_n(), .pst(),
 	.dbg_pc(debug_pc), .dbg_retire(), .dbg_halted(debug_halted),
+	// (the core's DEBUG outputs: left at the default DEBUG 0, so debug_pc is 0)
+	.dbg_rinfo(), .dbg_xgo(), .dbg_xvec(), .dbg_xpc(), .dbg_hfgo(), .dbg_hfld(), .dbg_hfa(),
+	.dbg_hff(), .dbg_hfpc(), .dbg_ev(), .dbg_evpc(),
 	.dbg_vbr(vbr_out), .dbg_cacr(cacr_out), .dbg_cmaint(cache_maint),
 	.dbg_fe(core_fe), .dbg_pev(pev)
 );
