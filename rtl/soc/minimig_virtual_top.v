@@ -71,6 +71,7 @@ module minimig_virtual_top #(
     parameter ap040_fast_btic = 1,
     parameter ap040_fast_ichip = 1,
     parameter cpu_clk_divide = 30,
+    parameter integer sdram_clk_lead_x10 = 1215, // amiga_clk_xilinx.v
     // 1: an aligned longword to chip RAM is one chipset cycle, as on the AGA
     // machines' 32-bit chip bus (TG68K.vhd generic chip32; findings/chip32/plan.md)
     parameter chip32 = 1,
@@ -646,7 +647,7 @@ VideoStream myaudiostream
 // aligned with it.  Used by nothing but the CPU island inside the wrapper.
 wire CLK_38;
 
-amiga_clk #(.CPU_CLK_DIVIDE(cpu_clk_divide)) amiga_clk (
+amiga_clk #(.CPU_CLK_DIVIDE(cpu_clk_divide), .SDRAM_CLK_LEAD_X10(sdram_clk_lead_x10)) amiga_clk (
     .rst          (1'b0             ), // async reset input
     .clk_in       (CLK_IN           ), // input clock     ( 50.000000MHz)
     .clk_114      (CLK_114          ), // output clock c0 (114.750000MHz)

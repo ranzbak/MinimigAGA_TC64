@@ -1,10 +1,11 @@
-# OpenAARS v4 IO board on the QMTech core board of schematic V01 2021-01-09
+# OpenAARS v4 IO board, silkscreen "V4.0" (KiCad qmtech-minimig tag 4.0-lite,
+# 2020-10-30 .. 2020-12-21; NOT the V4.1 of 2022, which moved the buttons, card
+# detect and RTC; the repo branch named v4.0 is the v5 board), on the QMTech core
+# board of schematic V01 2021-01-09
 # (doc/QMTECH_XC7A75T_100T_200T-CORE-BOARD-V01-20210109.pdf): aars_v5.0/xc7a100t/sd_card.xdc
 # with the v4 board's header wiring (v4 KiCad netlist, qmtech-minimig-v4,
-# core socket U4).  Core pins: the V01 board is wired like the older core
-# (2026-12-11: the default build boots on it); its schematic's header table is
-# wrong for some rows (SDRAM, U2 pins 53-56), so pins come from the older
-# core's constraints where they exist.  Not yet tried on the v4 board.  tools/vivado/build_ap040.tcl uses it instead of the
+# core socket U4).  Core pins: the V01 schematic's header table as
+# printed (proven on the board 2026-12-13).  tools/vivado/build_ap040.tcl uses it instead of the
 # v5 file when BOARD=qmtech-v01-aars-v4.
 #
 # Paul Honig 2020
@@ -16,21 +17,26 @@
 # QMTech Artix-7XC7A100T Core Board
 
 # SD-Card interface
+# CLK, D0, D1 and D2 sit on core header pins U2-54, 53, 55 and 56: there the
+# pins follow the V01 schematic's table, not the older core (AB24/AC24/Y21/W21
+# instead of W21/Y21/AC24/AB24).  2026-12-12: with the older core's pins the
+# card never answered CMD0 (R1 FF) on the v4 board.  Unproven until it boots.
 # The lines between the sdc_pins markers are also read on their own by the SD
 # card engine's size and timing check (tools/vivado/ooc_sdcard/run.tcl, io
 # mode): keep them free of other names.
 # >>> sdc_pins
-set_property PACKAGE_PIN W21 [get_ports sd_m_clk]
+set_property PACKAGE_PIN AB24 [get_ports sd_m_clk]
 set_property PACKAGE_PIN Y26 [get_ports sd_m_cmd]
-set_property PACKAGE_PIN Y21 [get_ports sd_m_d0]
-set_property PACKAGE_PIN AC24 [get_ports sd_m_d1]
-set_property PACKAGE_PIN AB24 [get_ports sd_m_d2]
+set_property PACKAGE_PIN AC24 [get_ports sd_m_d0]
+set_property PACKAGE_PIN Y21 [get_ports sd_m_d1]
+set_property PACKAGE_PIN W21 [get_ports sd_m_d2]
 set_property PACKAGE_PIN W25 [get_ports sd_m_d3]
 
 # Card detect: low when a card is inserted, otherwise high (10k pull-up, 100 nF
 # on the board).  F23 is in bank 15, whose VCCO is 3.3 V (bank 15 carries the
 # LVTTL buttons and LEDs, buttons.xdc G20, leds.xdc H22): LVTTL.
-set_property PACKAGE_PIN Y25 [get_ports sd_m_cdet]
+# Silkscreen V4.0: FPGA_SD_SW on pad U451 (AA25); V4.1 moved it to U452 (Y25).
+set_property PACKAGE_PIN AA25 [get_ports sd_m_cdet]
 
 set_property -dict {IOSTANDARD LVTTL SLEW SLOW} [get_ports {sd_m_clk sd_m_cmd sd_m_d1 sd_m_d2 sd_m_d3}]
 set_property -dict {IOSTANDARD LVTTL} [get_ports {sd_m_d0 sd_m_cdet}]

@@ -75,18 +75,10 @@ repository root. Details and every option: [doc/building.md](doc/building.md).
 
 ### Which board do you have?
 
-All supported boards carry the XC7A100T (`xc7a100tfgg676-2`). Pick the
-`BOARD` value for the build, and the flash part for step 6.
-
-| Core board                                    | IO board    | `BOARD`              | Configuration flash (Vivado part)                  | Status                                                                 |
-| --------------------------------------------- | ----------- | -------------------- | -------------------------------------------------- | ---------------------------------------------------------------------- |
-| the older QMTech XC7A100T DDR3 core board     | OpenAARS v5 | empty (or `qmtech`)  | Micron MT25QL128, 16 MB (`mt25ql128-spi-x1_x2_x4`) | the shipping image                                                     |
-| QMTech core board, schematic V01 (2021-01-09) | OpenAARS v5 | `qmtech-v01`         | Micron N25Q064A, 8 MB (`n25q64-3.3v-spi-x1_x2_x4`) | works; only the core LED differs, so the default image boots on it too |
-| QMTech core board V01                         | OpenAARS v4 | `qmtech-v01-aars-v4` | N25Q064A, 8 MB                                     | **not working yet**: no picture so far                                 |
-
-The MT25QL128 is confirmed on the older board; the N25Q064A is what the V01
-schematic lists. If your board differs, read the marking on the 8-pin flash
-chip next to the FPGA and pick that part in Vivado.
+There are two QMTech core boards and two OpenAARS IO boards, and each pair has
+its own build. [doc/building.md](doc/building.md#choose-the-board) shows how to
+tell the core boards apart and lists, per pair, the `BOARD` value for step 3
+and the flash part for step 6.
 
 ### 1. Get the source
 
@@ -132,7 +124,7 @@ cd MinimigAGA_TC64
 
 ```bash
 ./rebuild.sh                    # once: creates the Vivado project project_1/
-export BOARD=                   # your board's value from the table; empty = the older QMTech board
+export BOARD=                   # your board's value (doc/building.md); empty = the older QMTech board
 N=my_build                      # output directory under build/
 mkdir -p build
 viv -mode batch -nolog -nojournal -source tools/vivado/build_ap040.tcl \
@@ -180,7 +172,8 @@ No picture after a JTAG load can just mean the board wants a power cycle
 Only flash an image that worked when loaded over JTAG. This writes
 `build/flash.tcl` once (`build/` is not in git), then converts the bitstream to
 an `.mcs` file and writes, verifies and boots the flash over JTAG. Pass your
-board's flash part and its size in MB from the table:
+board's flash part and its size in MB from
+[doc/building.md](doc/building.md#choose-the-board):
 
 ```bash
 cat > build/flash.tcl <<'EOF'

@@ -1,10 +1,11 @@
-# OpenAARS v4 IO board on the QMTech core board of schematic V01 2021-01-09
+# OpenAARS v4 IO board, silkscreen "V4.0" (KiCad qmtech-minimig tag 4.0-lite,
+# 2020-10-30 .. 2020-12-21; NOT the V4.1 of 2022, which moved the buttons, card
+# detect and RTC; the repo branch named v4.0 is the v5 board), on the QMTech core
+# board of schematic V01 2021-01-09
 # (doc/QMTECH_XC7A75T_100T_200T-CORE-BOARD-V01-20210109.pdf): aars_v5.0/xc7a100t/rtc.xdc
 # with the v4 board's header wiring (v4 KiCad netlist, qmtech-minimig-v4,
-# core socket U4).  Core pins: the V01 board is wired like the older core
-# (2026-12-11: the default build boots on it); its schematic's header table is
-# wrong for some rows (SDRAM, U2 pins 53-56), so pins come from the older
-# core's constraints where they exist.  Not yet tried on the v4 board.  tools/vivado/build_ap040.tcl uses it instead of the
+# core socket U4).  Core pins: the V01 schematic's header table as
+# printed (proven on the board 2026-12-13).  tools/vivado/build_ap040.tcl uses it instead of the
 # v5 file when BOARD=qmtech-v01-aars-v4.
 #
 # The v4 PCF2123 shares the SD card's SPI lines, so the RTC ports stay on the
@@ -24,13 +25,13 @@
 
 # Real time clock SPI pins
 # PCF2123TS SPI RTC IC
-set_property -dict {PACKAGE_PIN P1} [get_ports rtc_int_n]
-set_property -dict {PACKAGE_PIN R1} [get_ports rtc_spi_ce]
-set_property -dict {PACKAGE_PIN U2} [get_ports rtc_spi_clk]
-set_property -dict {PACKAGE_PIN R2} [get_ports rtc_spi_cmd]
-set_property -dict {PACKAGE_PIN T2} [get_ports rtc_spi_data0]
+set_property -dict {PACKAGE_PIN R1} [get_ports rtc_int_n]
+set_property -dict {PACKAGE_PIN P1} [get_ports rtc_spi_ce]
+set_property -dict {PACKAGE_PIN U1} [get_ports rtc_spi_clk]
+set_property -dict {PACKAGE_PIN T2} [get_ports rtc_spi_cmd]
+set_property -dict {PACKAGE_PIN R2} [get_ports rtc_spi_data0]
 # Can be configured to be 32.768, 16.384, 8.192 kHz
-set_property -dict {PACKAGE_PIN U1} [get_ports rtc_clkout]
+set_property -dict {PACKAGE_PIN U2} [get_ports rtc_clkout]
 
 
 set_property IOSTANDARD LVTTL [get_ports rtc_clkout]

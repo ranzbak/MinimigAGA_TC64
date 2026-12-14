@@ -1,10 +1,11 @@
-# OpenAARS v4 IO board on the QMTech core board of schematic V01 2021-01-09
+# OpenAARS v4 IO board, silkscreen "V4.0" (KiCad qmtech-minimig tag 4.0-lite,
+# 2020-10-30 .. 2020-12-21; NOT the V4.1 of 2022, which moved the buttons, card
+# detect and RTC; the repo branch named v4.0 is the v5 board), on the QMTech core
+# board of schematic V01 2021-01-09
 # (doc/QMTECH_XC7A75T_100T_200T-CORE-BOARD-V01-20210109.pdf): aars_v5.0/xc7a100t/adv7511_video.xdc
 # with the v4 board's header wiring (v4 KiCad netlist, qmtech-minimig-v4,
-# core socket U4).  Core pins: the V01 board is wired like the older core
-# (2026-12-11: the default build boots on it); its schematic's header table is
-# wrong for some rows (SDRAM, U2 pins 53-56), so pins come from the older
-# core's constraints where they exist.  Not yet tried on the v4 board.  tools/vivado/build_ap040.tcl uses it instead of the
+# core socket U4).  Core pins: the V01 schematic's header table as
+# printed (proven on the board 2026-12-13).  tools/vivado/build_ap040.tcl uses it instead of the
 # v5 file when BOARD=qmtech-v01-aars-v4.
 #
 # Paul Honig 2020
@@ -50,7 +51,9 @@ set_property -dict {PACKAGE_PIN N26 IOSTANDARD LVTTL SLEW FAST} [get_ports {dv_d
 set_property -dict {PACKAGE_PIN W23 IOSTANDARD LVTTL} [get_ports dv_cecclk]
 
 # ADV interrupt
-set_property -dict {PACKAGE_PIN B5 IOSTANDARD LVTTL} [get_ports dv_int]
+# ADV_INT is not routed on the silkscreen V4.0 board (pad U208 open): pulled
+# up so the input reads "no interrupt" (V4.1 wired it).
+set_property -dict {PACKAGE_PIN A5 IOSTANDARD LVTTL PULLTYPE PULLUP} [get_ports dv_int]
 
 ###############################################################################
 # Timing

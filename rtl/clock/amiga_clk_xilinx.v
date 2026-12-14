@@ -12,7 +12,13 @@ module amiga_clk_xilinx #(
     //        findings/ap68040/sdd-d3/d3-snoop-coherency.md)
     // Everything downstream is ratio-agnostic: the phase marker derives
     // cpu_ph from a toggle, so it produces a one-in-N pulse for any N.
-    parameter CPU_CLK_DIVIDE = 30
+    parameter CPU_CLK_DIVIDE = 30,
+    // SDRAM clock (CLKOUT1) LEAD in tenths of a degree: phase = -lead, a
+    // multiple of 45 (4.5 deg steps at divide 10).  1215 tuned on OpenAARS v5;
+    // the v4 ran at 1440 (git ec9f6fc9).  Kept positive because Vivado 2023.2
+    // converts a negative integer parameter to real as unsigned (-1440 / 10.0
+    // gave 429496585.6 deg).
+    parameter integer SDRAM_CLK_LEAD_X10 = 1215
 ) (
     input  wire areset,
     input  wire inclk0,
@@ -47,7 +53,7 @@ MMCME2_ADV #(
     .BANDWIDTH("OPTIMIZED"),
     .CLKOUT0_DIVIDE_F(10.000), // 113.4375 MHz /10 divide
     .CLKOUT1_DIVIDE(10), // 113.4375 MHz /10 divide
-    .CLKOUT1_PHASE(-121.5), // -144.00' phase shift
+    .CLKOUT1_PHASE(-(SDRAM_CLK_LEAD_X10 / 10.0)),
     .CLKOUT2_DIVIDE(40), // 28.35938  MHz /40 divide
     // The CPU island's own clock.  1134.375 / 30 = 37.8125 MHz EXACTLY, i.e.
     // clk_114 / 3 off the same VCO with no phase shift, so every clk_38 rising

@@ -97,12 +97,13 @@ set cpudiv [expr {$cpudiv_arg ne "" ? $cpudiv_arg : ($faster ? 20 : 30)}]
 # was made for (the older QMTech core board, OpenAARS v5).  Any other board
 # names a directory of constraint files that replace the same-named files of
 # fpga/openaars/aars_v5.0/xc7a100t for the run:
+#   qmtech-aars-v4      the older core board on OpenAARS v4 (silkscreen V4.0:
+#                       no RTC, one UART: the control console; floppy port unused)
 #   qmtech-v01          the QMTech core board of schematic V01 2021-01-09
-#                       (core LED on T23), OpenAARS v5
-#   qmtech-v01-aars-v4  the same core board on OpenAARS v4 (no RTC, one UART:
-#                       the control console; floppy port unused)
+#                       (core LED on T23, other IO_ header pins), OpenAARS v5
+#   qmtech-v01-aars-v4  the V01 core board on OpenAARS v4
 set board [expr {[info exists ::env(BOARD)] && $::env(BOARD) ne "" ? $::env(BOARD) : "qmtech"}]
-set board_dirs {qmtech-v01 aars_v5.0/xc7a100t_v01 qmtech-v01-aars-v4 aars_v4.0/xc7a100t_v01}
+set board_dirs {qmtech-aars-v4 aars_v4.0/xc7a100t qmtech-v01 aars_v5.0/xc7a100t_v01 qmtech-v01-aars-v4 aars_v4.0/xc7a100t_v01}
 if {$board ne "qmtech" && ![dict exists $board_dirs $board]} {
     error "build_ap040.tcl: BOARD='$board': must be qmtech (or unset), or one of [dict keys $board_dirs]"
 }
@@ -672,7 +673,14 @@ if {$rv_debug} {
     set rv_gen " HOSTCPU_RVDEBUG=1"
     puts "build_ap040.tcl: host CPU = RISC-V, DEBUG MODULE (rv_debug = 1, LAB BUILD)"
 }
-set_property generic "HAVEDDR3=1 DDR3_BIST_VIO=0 DDR3_FASTRAM_ILA=$fila CPU040_DEBUG_ILA=$ila AP040_POST_STORES=$post CPU_CLK_DIVIDE=$cpudiv CHIP32=$chip32$pipe_gen$rv_gen" \
+# SDRAM clock phase in tenths of a degree (amiga_clk_xilinx.v), multiple of 45:
+# -1215 tuned on OpenAARS v5; the v4 board runs at -1440 (its pre-2024 value,
+# git ec9f6fc9).  SDRAM_PHASE_X10 in the environment overrides the board's.
+set sdph [expr {[string match *-aars-v4 $board] ? -1440 : -1215}]
+if {[info exists ::env(SDRAM_PHASE_X10)] && $::env(SDRAM_PHASE_X10) ne ""} { set sdph $::env(SDRAM_PHASE_X10) }
+if {![string is integer -strict $sdph] || $sdph > 0 || $sdph % 45} { error "build_ap040.tcl: SDRAM_PHASE_X10='$sdph': tenths of a degree, <= 0, a multiple of 45" }
+puts "build_ap040.tcl: SDRAM clock phase [expr {$sdph / 10.0}] deg"
+set_property generic "HAVEDDR3=1 DDR3_BIST_VIO=0 DDR3_FASTRAM_ILA=$fila CPU040_DEBUG_ILA=$ila AP040_POST_STORES=$post CPU_CLK_DIVIDE=$cpudiv CHIP32=$chip32 SDRAM_CLK_LEAD_X10=[expr {-$sdph}]$pipe_gen$rv_gen" \
     [get_filesets sources_1]
 
 # The host CPU's sources in, retired ones out, for this run only (restored below).

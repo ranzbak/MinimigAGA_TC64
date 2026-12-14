@@ -98,17 +98,42 @@ It stops if `project_1/` already exists; move the old one aside
 
 ### Choose the board
 
-The `BOARD` environment variable picks the core board and the IO board. All
-three are the XC7A100T in the FGG676 package (`xc7a100tfgg676-2`).
+The `BOARD` environment variable picks the core board and the IO board. Two
+QMTech XC7A100T core boards (`xc7a100tfgg676-2`) fit both OpenAARS IO boards.
+Their header pins reach different FPGA balls, so an image for one core board
+does not run on the other. Tell the core boards apart by the silkscreen (photos
+from QMTech's hardware manuals):
 
-| `BOARD`              | Core board                                    | IO board    | Status                                                                                                                                                                                                                                             |
-| -------------------- | --------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| unset (or `qmtech`)  | the older QMTech XC7A100T core board          | OpenAARS v5 | the shipping image                                                                                                                                                                                                                                 |
-| `qmtech-v01`         | QMTech core board, schematic V01 (2021-01-09) | OpenAARS v5 | only the core LED moves (T23). The board is wired like the older one (its PDF's header table is wrong in places), so the default build boots on it too                                                                                             |
-| `qmtech-v01-aars-v4` | the same V01 core board                       | OpenAARS v4 | **not working yet**: the first image showed no picture (2026-12-11); the SD card and SDRAM pin corrections made since are untested. No RTC, the floppy port is unused, and there is one UART: the control console on the CP2102N (no Amiga `SER:`) |
+| The older core board                                                                       | The V01 core board (schematic V01, 2021-01-09)                                                                            |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| ![The older QMTech core board](images/qmtech-core-older.jpg)                               | ![The QMTech V01 core board](images/qmtech-core-v01.jpg)                                                                  |
+| "Artix-7 XC7A100T Core Board"; header U4 at the top, U2 at the bottom; buttons at top left | "Artix-7 XC7A100T_200T Core Board"; header U2 at the top, U4 at the bottom; buttons at bottom right; four LEDs at the top |
+
+| `BOARD`              | Core board | IO board    | Configuration flash (Vivado part)                  | Status                      |
+| -------------------- | ---------- | ----------- | -------------------------------------------------- | --------------------------- |
+| unset (or `qmtech`)  | older      | OpenAARS v5 | Micron MT25QL128, 16 MB (`mt25ql128-spi-x1_x2_x4`) | the shipping image          |
+| `qmtech-aars-v4`     | older      | OpenAARS v4 | MT25QL128, 16 MB                                   | not yet tried on a board    |
+| `qmtech-v01`         | V01        | OpenAARS v5 | Micron N25Q064A, 8 MB (`n25q64-3.3v-spi-x1_x2_x4`) | not yet tried on a board    |
+| `qmtech-v01-aars-v4` | V01        | OpenAARS v4 | N25Q064A, 8 MB                                     | runs the Amiga (2026-12-13) |
+
+The v4 builds are for the IO board with silkscreen "V4.0" (the 2022 V4.1 moved
+the buttons and the card detect): no RTC, the floppy port is unused, and there
+is one UART, the control console on the CP2102N (no Amiga `SER:`). The SDRAM
+clock runs at -144 degrees on v4 (the v4 board's own value), -121.5 on v5.
+
+The MT25QL128 is confirmed on the older board; the N25Q064A is what the V01
+schematic lists. If your board differs, read the marking on the 8-pin flash
+chip next to the FPGA and pick that part in Vivado.
+
+The pins of the boards not yet tried come from the proven ones: each core-board
+header pin moved to the other core's ball on the same IO-board pad (the older
+core's map from the v5 KiCad core symbol, the V01 map from its schematic's
+header table as printed). Mapped back, the proven V01 + v4 pins give the older
+core's v5 SDRAM pins exactly.
 
 A board other than the default takes the constraint files of its directory
-(`fpga/openaars/aars_v5.0/xc7a100t_v01/` or
+(`fpga/openaars/aars_v4.0/xc7a100t/`,
+`fpga/openaars/aars_v5.0/xc7a100t_v01/` or
 `fpga/openaars/aars_v4.0/xc7a100t_v01/`) in place of the same-named files in
 `fpga/openaars/aars_v5.0/xc7a100t/`, for that run only. Any other value stops
 the build before the project is touched. The build log names the files it
@@ -124,7 +149,7 @@ Run from the repository root, in bash. `BOARD=` empty is the default board:
 
 ```bash
 N=my_build                       # output directory under build/
-BOARD=                           # or qmtech-v01, or qmtech-v01-aars-v4
+BOARD=                           # or qmtech-aars-v4, qmtech-v01, qmtech-v01-aars-v4
 mkdir -p build
 env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C BOARD=$BOARD \
     nice -n 19 /opt/Xilinx/Vivado/2023.2/bin/vivado -mode batch -nolog -nojournal \
@@ -160,18 +185,19 @@ the script quietly builds the pipelined core instead (section 2).
 
 **Environment switches:**
 
-| Variable                                                      | Effect                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FASTER=0`                                                    | build the pipelined core (`lib/AP68040-pipelined`, the CPU switches below) instead of the faster core; pass divider `30`                                                                                                                                                                                                     |
-| `FAST_DUAL=0`, `FAST_DC1ATC=0`, `FAST_BTIC=0`, `FAST_ICHIP=0` | the faster core without dual issue, the data ATC's own port, the BTIC, or code from chip RAM and ROM in the instruction cache (A/B legs; all default 1)                                                                                                                                                                      |
-| `RV_DEBUG=1`                                                  | the LAB bitstream: the OSD host CPU with its RISC-V debug module                                                                                                                                                                                                                                                             |
-| `SDC_ILA=1`                                                   | adds the SD card path ILA; `SDC_ILA_DEPTH` (default 2048) is its depth                                                                                                                                                                                                                                                       |
-| `IMPL_EFFORT=high`                                            | stronger placement and routing directives for this run                                                                                                                                                                                                                                                                       |
-| `FASTRAM_ILA=0`                                               | with ILAs on, keep only the CPU ILA (both don't fit in block RAM)                                                                                                                                                                                                                                                            |
-| `AP040_PIPE_DIR=<dir>`                                        | build the pipelined core from another checkout                                                                                                                                                                                                                                                                               |
-| `STOP_AFTER_ROUTE=1`                                          | stop before writing a bitstream (timing experiments)                                                                                                                                                                                                                                                                         |
-| `BOARD=qmtech-v01`                                            | QMTech core board of schematic V01 2021-01-09 (N25Q064A flash, 2 LEDs) with OpenAARS v5: the files in `fpga/openaars/aars_v5.0/xc7a100t_v01/` replace their namesakes (only the core LED, T23: the board is otherwise wired like the older core, and the default build boots on it)                                          |
-| `BOARD=qmtech-v01-aars-v4`                                    | The same V01 core board on OpenAARS v4: the files in `fpga/openaars/aars_v4.0/xc7a100t_v01/` (the v4 header wiring; not yet working: no picture on 2026-12-11, SD and SDRAM pins corrected since). The CP2102N carries the control console (UART 1); Amiga SER: and the RTC have no connection; the floppy port stays unused |
+| Variable                                                      | Effect                                                                                                                                                  |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FASTER=0`                                                    | build the pipelined core (`lib/AP68040-pipelined`, the CPU switches below) instead of the faster core; pass divider `30`                                |
+| `FAST_DUAL=0`, `FAST_DC1ATC=0`, `FAST_BTIC=0`, `FAST_ICHIP=0` | the faster core without dual issue, the data ATC's own port, the BTIC, or code from chip RAM and ROM in the instruction cache (A/B legs; all default 1) |
+| `RV_DEBUG=1`                                                  | the LAB bitstream: the OSD host CPU with its RISC-V debug module                                                                                        |
+| `SDC_ILA=1`                                                   | adds the SD card path ILA; `SDC_ILA_DEPTH` (default 2048) is its depth                                                                                  |
+| `IMPL_EFFORT=high`                                            | stronger placement and routing directives for this run                                                                                                  |
+| `FASTRAM_ILA=0`                                               | with ILAs on, keep only the CPU ILA (both don't fit in block RAM)                                                                                       |
+| `AP040_PIPE_DIR=<dir>`                                        | build the pipelined core from another checkout                                                                                                          |
+| `STOP_AFTER_ROUTE=1`                                          | stop before writing a bitstream (timing experiments)                                                                                                    |
+| `BOARD=qmtech-aars-v4`                                        | the older core board on OpenAARS v4 (silkscreen V4.0): the files in `fpga/openaars/aars_v4.0/xc7a100t/` replace their namesakes                         |
+| `BOARD=qmtech-v01`                                            | QMTech core board of schematic V01 2021-01-09 (N25Q064A flash, 4 LEDs) on OpenAARS v5: the files in `fpga/openaars/aars_v5.0/xc7a100t_v01/`             |
+| `BOARD=qmtech-v01-aars-v4`                                    | the V01 core board on OpenAARS v4: the files in `fpga/openaars/aars_v4.0/xc7a100t_v01/`                                                                 |
 
 **CPU switches of the pipelined core** (only with `FASTER=0`; the faster core
 ignores them). Without any of them the build is the configuration the
@@ -206,7 +232,7 @@ The GUI runs the same script, so the result is the same bitstream. Two ways:
 
 ```bash
 N=my_build
-BOARD=                           # or qmtech-v01, or qmtech-v01-aars-v4
+BOARD=                           # or qmtech-aars-v4, qmtech-v01, qmtech-v01-aars-v4
 mkdir -p build
 env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C BOARD=$BOARD \
     /opt/Xilinx/Vivado/2023.2/bin/vivado -mode gui -log build/$N.log -nojournal \
@@ -342,10 +368,10 @@ The constraints set the configuration to 4-bit SPI (`SPI_BUSWIDTH 4`) at
 flash chip. When in doubt, read its marking on your board. The parts, with their names in
 Vivado 2023.2's flash list (`data/xicom/xicom_cfgmem_part_table.csv`):
 
-| Core board                                     | Flash                                         | Vivado part                                              | Size  |
-| ---------------------------------------------- | --------------------------------------------- | -------------------------------------------------------- | ----- |
-| the older QMTech XC7A100T (default `BOARD`)    | Micron **MT25QL128** (confirmed on the board) | `mt25ql128-spi-x1_x2_x4` (also listed as `n25q128-3.3v`) | 16 MB |
-| V01 (`BOARD=qmtech-v01`, `qmtech-v01-aars-v4`) | Micron **N25Q064A** (V01 schematic)           | `n25q64-3.3v-spi-x1_x2_x4`                               | 8 MB  |
+| Core board                                                    | Flash                                         | Vivado part                                              | Size  |
+| ------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------- | ----- |
+| the older QMTech XC7A100T (default `BOARD`, `qmtech-aars-v4`) | Micron **MT25QL128** (confirmed on the board) | `mt25ql128-spi-x1_x2_x4` (also listed as `n25q128-3.3v`) | 16 MB |
+| V01 (`BOARD=qmtech-v01`, `qmtech-v01-aars-v4`)                | Micron **N25Q064A** (V01 schematic)           | `n25q64-3.3v-spi-x1_x2_x4`                               | 8 MB  |
 
 1. **Tools → Generate Memory Configuration File**: format MCS, memory part the
    board's flash (table above), interface SPIx4, load the `.bit` at address

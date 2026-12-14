@@ -84,6 +84,8 @@ module minimig_openaars_top #(
   // 40 = clk_114/4 (pre-D3 rate, D3 architecture otherwise intact),
   // 20 = clk_114/2 = 56.72 MHz (the faster core, AP040_FASTER = 1).
   parameter CPU_CLK_DIVIDE = 30,
+  // SDRAM clock lead (phase = -lead), tenths of a degree (amiga_clk_xilinx.v); build_ap040.tcl sets it per BOARD
+  parameter integer SDRAM_CLK_LEAD_X10 = 1215,
   // 32-bit CPU cycles on the chip bus (findings/chip32/plan.md); 0 = two word cycles
   parameter CHIP32 = 1,
   // Bring-up only: ILA on the AP68040's fault outputs (build_ap040.tcl).
@@ -599,6 +601,7 @@ minimig_virtual_top
   .ap040_fast_btic(AP040_FAST_BTIC),
   .ap040_fast_ichip(AP040_FAST_ICHIP),
   .cpu_clk_divide(CPU_CLK_DIVIDE),
+  .sdram_clk_lead_x10(SDRAM_CLK_LEAD_X10),
   .chip32(CHIP32),
   .CPU040_DEBUG_ILA(CPU040_DEBUG_ILA),
   .DDR3_FASTRAM_ILA(DDR3_FASTRAM_ILA)
