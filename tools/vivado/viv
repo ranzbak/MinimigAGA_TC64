@@ -1,0 +1,5 @@
+#!/bin/sh
+# Vivado 2023.2 as every build and lab script here needs it: the libtinfo.so.5
+# shim of current Ubuntu (README step 2: ~/lib/tinfo5) and the C locale.
+# Never add -stack: Vivado 2023.2's router crashes with it.
+exec env LD_LIBRARY_PATH="$HOME/lib/tinfo5" LC_ALL=C LANG=C /opt/Xilinx/Vivado/2023.2/bin/vivado "$@"

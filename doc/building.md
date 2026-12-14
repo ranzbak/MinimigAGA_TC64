@@ -46,7 +46,7 @@ env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C \
   aliases add it; call the binary by its full path.
 - `LC_ALL=C` avoids a locale error when synthesis runs next to a simulation.
 - In zsh, `V="vivado -mode batch"; $V ...` runs nothing (zsh doesn't split
-  words). Use a function (the README's `viv`) or bash.
+  words). Use `tools/vivado/viv` (Vivado with the shim, as above) or bash.
 
 For the JTAG cable, install Vivado's cable drivers (udev rules) once:
 
@@ -384,12 +384,21 @@ Vivado 2023.2's flash list (`data/xicom/xicom_cfgmem_part_table.csv`):
 1. When it reports success, power-cycle the board and check it boots the new
    image.
 
-**From the command line:** no flash script is committed. The README's quick
-start, step 6, writes one to `build/flash.tcl` and runs it: `write_cfgmem`
-(`-size` 16 or 8, `-interface SPIx4`, the `.bit` at `0x00000000`) followed by
-the Hardware Manager's own sequence (`create_hw_cfgmem` with the part above,
-`program_hw_cfgmem` with erase, program and verify, then `boot_hw_device`).
-It is Vivado's standard sequence and has not yet been run on the board.
+**From the command line**, with the part and size from the table (this is
+the older board; a V01: `n25q64-3.3v-spi-x1_x2_x4 8`):
+
+```bash
+tools/vivado/viv -mode batch -nolog -nojournal -source tools/vivado/flash.tcl \
+    -tclargs $PWD/build/$N/minimig_openaars_top.bit mt25ql128-spi-x1_x2_x4 16 \
+    2>&1 | tee build/flash.log | grep -E "^===|ERROR"
+```
+
+It ends with `=== FLASHED and verified ... ===`. `tools/vivado/flash.tcl`
+runs `write_cfgmem` (`-size` 16 or 8, `-interface SPIx4`, the `.bit` at
+`0x00000000`, the `.mcs` next to it), then the Hardware Manager's own sequence
+(`create_hw_cfgmem` with the part, `program_hw_cfgmem` with erase, program and
+verify, then `boot_hw_device`). It is Vivado's standard sequence and has not
+yet been run on the board.
 
 ## 6. Building the OSD firmware
 

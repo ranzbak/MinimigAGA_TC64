@@ -98,17 +98,15 @@ cd MinimigAGA_TC64
   sudo /opt/Xilinx/Vivado/2023.2/data/xicom/cable_drivers/lin64/install_script/install_drivers/install_drivers
   ```
 
-- **The `libtinfo.so.5` shim** Vivado 2023.2 needs on current Ubuntu, and a
-  shell function `viv` that runs Vivado with it. Define `viv` in every new
-  shell (or put it in `~/.bashrc`). It calls the binary by its full path:
-  never pass `-stack` to Vivado 2023.2 (its router crashes), which some
-  aliases do.
+- **The `libtinfo.so.5` shim** Vivado 2023.2 needs on current Ubuntu.
+  `tools/vivado/viv` runs Vivado with it; every Vivado command below goes
+  through it. It calls the binary by its full path: never pass `-stack` to
+  Vivado 2023.2 (its router crashes), which some `vivado` aliases do.
 
   ```bash
   mkdir -p ~/lib/tinfo5
   ln -sf /lib/x86_64-linux-gnu/libtinfo.so.6 ~/lib/tinfo5/libtinfo.so.5
-  viv() { env LD_LIBRARY_PATH=$HOME/lib/tinfo5 LC_ALL=C LANG=C /opt/Xilinx/Vivado/2023.2/bin/vivado "$@"; }
-  viv -version
+  tools/vivado/viv -version
   ```
 
 - **The RISC-V toolchain** for the OSD firmware (the pinned xPack
@@ -128,7 +126,7 @@ cd MinimigAGA_TC64
 export BOARD=                   # your board's value (doc/building.md); empty = the older QMTech board
 N=my_build                      # output directory under build/
 mkdir -p build
-viv -mode batch -nolog -nojournal -source tools/vivado/build_ap040.tcl \
+tools/vivado/viv -mode batch -nolog -nojournal -source tools/vivado/build_ap040.tcl \
     -tclargs $PWD/build/$N 0 $PWD 1 20 1024 > build/$N.log 2>&1
 grep -q "=== ALL DONE ===" build/$N.log && echo BUILD OK || grep "^ERROR" build/$N.log
 ```
@@ -159,7 +157,7 @@ Connect a JTAG cable Vivado supports to the core board's JTAG header, power
 the board, then:
 
 ```bash
-viv -mode batch -nolog -nojournal -source tools/vivado/program.tcl \
+tools/vivado/viv -mode batch -nolog -nojournal -source tools/vivado/program.tcl \
     -tclargs $PWD/build/$N/minimig_openaars_top.bit 2>&1 | grep -E "^===|ERROR"
 ```
 
@@ -170,59 +168,26 @@ No picture after a JTAG load can just mean the board wants a power cycle
 
 ### 6. Write the flash (boots by itself at every power-on)
 
-Only flash an image that worked when loaded over JTAG. This writes
-`build/flash.tcl` once (`build/` is not in git), then converts the bitstream to
-an `.mcs` file and writes, verifies and boots the flash over JTAG. Pass your
-board's flash part and its size in MB from
+Only flash an image that worked when loaded over JTAG. This converts the
+bitstream to an `.mcs` file next to it, then writes, verifies and boots the
+flash over JTAG. Pass your board's flash part and its size in MB from
 [doc/building.md](doc/building.md#choose-the-board):
 
 ```bash
-cat > build/flash.tcl <<'EOF'
-# flash.tcl <bitstream> <Vivado flash part> <flash size in MB>
-lassign $argv bit part size
-set mcs [file rootname $bit].mcs
-write_cfgmem -force -format mcs -size $size -interface SPIx4 \
-    -loadbit "up 0x00000000 $bit" -file $mcs
-set cfgpart [lindex [get_cfgmem_parts $part] 0]
-if {$cfgpart eq ""} { error "no flash part '$part' in this Vivado" }
-open_hw_manager
-connect_hw_server -allow_non_jtag
-open_hw_target
-set dev [lindex [get_hw_devices xc7a100t*] 0]
-current_hw_device $dev
-refresh_hw_device -update_hw_probes false $dev
-create_hw_cfgmem -hw_device $dev $cfgpart
-set mem [get_property PROGRAM.HW_CFGMEM $dev]
-set_property PROGRAM.FILES [list $mcs] $mem
-set_property PROGRAM.ADDRESS_RANGE use_file $mem
-set_property PROGRAM.UNUSED_PIN_TERMINATION pull-none $mem
-set_property PROGRAM.BLANK_CHECK 0 $mem
-set_property PROGRAM.ERASE 1 $mem
-set_property PROGRAM.CFG_PROGRAM 1 $mem
-set_property PROGRAM.VERIFY 1 $mem
-set_property PROGRAM.CHECKSUM 0 $mem
-create_hw_bitstream -hw_device $dev [get_property PROGRAM.HW_CFGMEM_BITFILE $dev]
-program_hw_devices $dev
-refresh_hw_device $dev
-program_hw_cfgmem -hw_cfgmem $mem
-puts "=== FLASHED and verified: $mcs ($part) ==="
-boot_hw_device $dev
-close_hw_manager
-EOF
 # the older QMTech board; a V01 board: n25q64-3.3v-spi-x1_x2_x4 8
-viv -mode batch -nolog -nojournal -source build/flash.tcl \
+tools/vivado/viv -mode batch -nolog -nojournal -source tools/vivado/flash.tcl \
     -tclargs $PWD/build/$N/minimig_openaars_top.bit mt25ql128-spi-x1_x2_x4 16 \
     2>&1 | tee build/flash.log | grep -E "^===|ERROR"
 ```
 
 It ends with `=== FLASHED and verified ... ===` and the board starts from the
-flash. Power-cycle it once to check. This script is the standard Vivado flash
-sequence and has not yet been run on the project's boards; the GUI way below
-is the one in use.
+flash. Power-cycle it once to check. `tools/vivado/flash.tcl` is the standard
+Vivado flash sequence and has not yet been run on the project's boards; the
+GUI way below is the one in use.
 
 ### 7. The same in the Vivado GUI
 
-- **Open the design:** `viv project_1/project_1.xpr &` opens the project to
+- **Open the design:** `tools/vivado/viv project_1/project_1.xpr &` opens the project to
   browse the sources. Don't press Run Synthesis, Run Implementation or
   Generate Bitstream there: build with the script. Close the project before a
   command-line build (both use `project_1`).
@@ -233,7 +198,7 @@ is the one in use.
   timing and utilisation reports:
 
   ```bash
-  viv -mode gui -log build/$N.log -nojournal -source tools/vivado/build_ap040.tcl \
+  tools/vivado/viv -mode gui -log build/$N.log -nojournal -source tools/vivado/build_ap040.tcl \
       -tclargs $PWD/build/$N 0 $PWD 1 20 1024
   ```
 
