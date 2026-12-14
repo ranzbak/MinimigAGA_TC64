@@ -1,8 +1,8 @@
 # Host tests of the boot ROM (gcc + ASan/UBSan).  `make` builds, makes four
 # card images with tools/sim/mkcard.sh and runs minfat_test on each (the FAT
 # code), then lockstep_test (the bitstream / firmware lock-step check,
-# ../lockstep.c with the ROM's small_printf; the mismatch message's glyphs
-# in the text layer's power-up font), also on fw/ctrl's built
+# ../lockstep.c with the ROM's small_printf; osd_msg's frames; the OSD
+# messages' glyphs in the text layer's power-up font), also on fw/ctrl's built
 # firmware file when it exists (FWBIN=<file> for another one).  The file
 # name (RV32OSDB.BIN, 8.3 entry RV32OSDBBIN) comes from fw/ctrl/fwname.mk,
 # as in the ROM's build.
@@ -19,7 +19,7 @@ OUT     := out
 CC      ?= gcc
 CFLAGS  := -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare \
            -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-           -I$(SRC) -DOSDNAME=\"$(FW_83)\"
+           -I$(SRC) -DOSDNAME=\"$(FW_83)\" -DOSDFILE=\"$(FW_FILE)\"
 
 all: test
 
@@ -49,8 +49,8 @@ $(OUT)/lockstep_test.o: lockstep_test.c $(SRC)/lockstep.h $(SRC)/../ctrl/sdc.h |
 $(OUT)/lockstep_test: $(OUT)/lockstep_test.o $(OUT)/lockstep.o $(OUT)/small_printf.o
 	$(CC) $(CFLAGS) -o $@ $^
 FWBIN ?= $(TOP)/fw/ctrl/build/$(FW_FILE)
-# the OSD text layer's power-up font (osd_text.v's FONT_FILE): the mismatch
-# message needs no font upload, so its glyphs must be there
+# the OSD text layer's power-up font (osd_text.v's FONT_FILE): the boot
+# ROM's messages need no font upload, so their glyphs must be there
 OSD_FONT := $(TOP)/rtl/openaars/adv7511/osd_font.mem
 
 # Card images.  Contents: $(FW_FILE) = 3000 deterministic pseudo-random bytes,

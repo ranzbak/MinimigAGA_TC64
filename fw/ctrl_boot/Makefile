@@ -20,9 +20,12 @@ ROMGEN  := ../romgen/romgen
 # the firmware's file name, shared with fw/ctrl's build (its check (i)
 # checks the committed image against it); OSDNAME = the 8.3 directory entry
 include $(TOP)/fw/ctrl/fwname.mk
-DEFS    := -Dprg_start=0x2000 -DOSDNAME=\"$(FW_83)\"
+DEFS    := -Dprg_start=0x2000 -DOSDNAME=\"$(FW_83)\" -DOSDFILE=\"$(FW_FILE)\"
 BUILD   ?= build
-CFLAGS  := $(RV_CFLAGS_FW) -Wall $(DEFS) -I.
+# -malign-data=natural (strings not padded to 4 bytes) and -msave-restore
+# (libgcc's shared prologues): 244 bytes, room for the boot status messages
+# under check (g) of fw/ctrl (_end below 0x1400)
+CFLAGS  := $(RV_CFLAGS_FW) -malign-data=natural -msave-restore -Wall $(DEFS) -I.
 LDFLAGS := $(RV_LDFLAGS_FW) -T boot.ld -Wl,--no-warn-rwx-segments -Wl,-Map=$(BUILD)/$(PROJECT).map
 
 SRCS    := boot.c spi.c lockstep.c swap.c minfat.c uart.c checksum.c hexdump.c small_printf.c
@@ -38,7 +41,7 @@ all: $(PROJECT).bin $(PROJECT)_ROM.vhd
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(BUILD)/%.o: %.c $(HEADERS) $(TOP)/fw/ctrl/fwname.mk | $(BUILD)
+$(BUILD)/%.o: %.c $(HEADERS) $(TOP)/fw/ctrl/fwname.mk Makefile | $(BUILD)
 	$(RV_CC) $(CFLAGS) -c -o $@ $<
 
 $(BUILD)/crt0.o: crt0.S | $(BUILD)

@@ -9,8 +9,9 @@
                          (test/Makefile: the text layer's power-up font,
                          rtl/openaars/adv7511/osd_font.mem; FWBIN, fw/ctrl's
                          build output, fw/ctrl/fwname.mk)
-     the in-memory cases below, the mismatch message's glyphs not blank in
-     the font;
+     the in-memory cases below (and osd_msg's frames of the boot loop's
+     messages and of "", the window off), the ROM's messages' glyphs not
+     blank in the font;
      a file: also that file (fw/ctrl's build, trailer appended by its
              Makefile) must boot with VERSION = SDC_VERSION on a core with
              the text layer OSD2_REQUIRED (its trailer bytes 4-5) and stop
@@ -91,26 +92,37 @@ static int ver_ok(char *why, size_t n)
 	return 1;
 }
 
-/* the mismatch's OSD after the VERSION read: the palette (entry 0 red,
-   1 white, opaque), "FIRMWARE MISMATCH" in cells 0..16 (pairs, attr 01),
-   the 17 x 1 window at scale 2, centred (x0 63, y0 43); ErrorCode after
-   all four frames */
-static int osd_ok(char *why, size_t n)
+/* osd_msg(text) as frames f, f+1, f+2: the palette (entry 0 red, 1 white,
+   opaque), text in cells 0..n-1 (pairs, attr 01), the n x 1 window at
+   scale 2, centred (x0 80 - n, y0 43); text "": the window off */
+static int msg_ok(const char *text, unsigned f, char *why, size_t n)
 {
-	static const char text[] = "FIRMWARE MISMATCH";
 	static const unsigned char pal[] = { 0x4c, 0x00, 0x00, 0xe0, 0x3c, 0x3c, 0x00, 0xf0, 0xf0, 0xf0 };
-	static const unsigned char cfg[] = { 0x5c, 0x03, 63, 43, 17, 1 };
-	unsigned i;
-	if (!ver_ok(why, n)) return 0;
-	if (nframes != 4) { snprintf(why, n, "%u OSD frames, want 4", nframes); return 0; }
-	if (osdlen[1] != sizeof pal || memcmp(osd[1], pal, sizeof pal)) { snprintf(why, n, "frame 2 is not the palette 4c 00 {00 e0 3c 3c} {00 f0 f0 f0}"); return 0; }
-	if (osdlen[2] != 4 + 2 * (sizeof text - 1) || memcmp(osd[2], "\x2c\0\0\0", 4)) { snprintf(why, n, "frame 3: %u bytes, not 2c 00 00 00 + 17 pairs", osdlen[2]); return 0; }
-	for (i = 0; i < sizeof text - 1; i++)
-		if (osd[2][4 + 2 * i] != (unsigned char)text[i] || osd[2][5 + 2 * i] != 0x01) {
-			snprintf(why, n, "cell %u: %02x %02x, want '%c' 01", i, osd[2][4 + 2 * i], osd[2][5 + 2 * i], text[i]);
+	unsigned i, len = (unsigned)strlen(text);
+	unsigned char cfg[] = { 0x5c, len ? 0x03 : 0x00, (unsigned char)(80 - len), 43, (unsigned char)len, 1 };
+	if (osdlen[f] != sizeof pal || memcmp(osd[f], pal, sizeof pal)) { snprintf(why, n, "frame %u is not the palette 4c 00 {00 e0 3c 3c} {00 f0 f0 f0}", f + 1); return 0; }
+	f++;
+	if (osdlen[f] != 4 + 2 * len || memcmp(osd[f], "\x2c\0\0\0", 4)) { snprintf(why, n, "frame %u: %u bytes, not 2c 00 00 00 + %u pairs", f + 1, osdlen[f], len); return 0; }
+	for (i = 0; i < len; i++)
+		if (osd[f][4 + 2 * i] != (unsigned char)text[i] || osd[f][5 + 2 * i] != 0x01) {
+			snprintf(why, n, "cell %u: %02x %02x, want '%c' 01", i, osd[f][4 + 2 * i], osd[f][5 + 2 * i], text[i]);
 			return 0;
 		}
-	if (osdlen[3] != sizeof cfg || memcmp(osd[3], cfg, sizeof cfg)) { snprintf(why, n, "frame 4 is not the window 5c 03 3f 2b 11 01"); return 0; }
+	f++;
+	if (osdlen[f] != sizeof cfg || memcmp(osd[f], cfg, sizeof cfg)) {
+		snprintf(why, n, "frame %u is not the window %02x %02x %02x %02x %02x %02x", f + 1, cfg[0], cfg[1], cfg[2], cfg[3], cfg[4], cfg[5]);
+		return 0;
+	}
+	return 1;
+}
+
+/* the mismatch's OSD after the VERSION read: "FIRMWARE MISMATCH" (17 x 1,
+   x0 63); ErrorCode after all four frames */
+static int osd_ok(char *why, size_t n)
+{
+	if (!ver_ok(why, n)) return 0;
+	if (nframes != 4) { snprintf(why, n, "%u OSD frames, want 4", nframes); return 0; }
+	if (!msg_ok("FIRMWARE MISMATCH", 1, why, n)) return 0;
 	if (frames_at_err != 4) { snprintf(why, n, "ErrorCode(0x0ff) after %u OSD frames, want after all four (the ROM's last access)", frames_at_err); return 0; }
 	return 1;
 }
@@ -176,7 +188,8 @@ static void runc(const char *name, const unsigned char *img, unsigned size, unsi
 		snprintf(want, sizeof want, "Firmware SDC %04X, bitstream SDC %04X\n", ver, ver);
 		ok = booted == 1 && !halted && ncodes == 0 && !strcmp(out, want);
 		if (!ver_ok(why, sizeof why)) ok = 0;
-		else if (nframes != 1) { snprintf(why, sizeof why, "%u OSD frames on a boot, want the VERSION read only", nframes); ok = 0; }
+		else if (nframes != 4) { snprintf(why, sizeof why, "%u OSD frames on a boot, want the VERSION read and the window off", nframes); ok = 0; }
+		else if (!msg_ok("", 1, why, sizeof why)) ok = 0;
 	} else {
 		snprintf(want, sizeof want, "Firmware does not match this bitstream (need SDC %04X, OSD layer <= %u)\n",
 		         ver, core_layer(c));
@@ -216,26 +229,52 @@ static void fill(void)
 		img[i] = (unsigned char)(i * 37 + 11);
 }
 
-/* the message's glyphs in the text layer's power-up font (16 bytes a
+/* the ROM's messages: lockstep.c's, then boot.c's boot loop ones */
+static const char *const msgs[] = {
+	"FIRMWARE MISMATCH", "NO SD-CARD", "SD CARD ERROR", "NO FAT PARTITION", "NO " OSDFILE
+};
+#define NMSG (sizeof msgs / sizeof msgs[0])
+
+/* osd_msg on its own: the three frames of each message, nothing else */
+static void msg_cases(void)
+{
+	char why[160] = "";
+	unsigned m;
+	for (m = 1; m <= NMSG; m++) {
+		const char *t = m < NMSG ? msgs[m] : "";
+		nframes = sel = bad_osd = 0;
+		osd_msg(t);
+		if (bad_osd || sel) snprintf(why, sizeof why, "select / deselect out of order");
+		else if (nframes != 3) snprintf(why, sizeof why, "%u OSD frames, want 3", nframes);
+		else if (msg_ok(t, 0, why, sizeof why)) {
+			printf("PASS osd_msg(\"%s\")\n", t);
+			continue;
+		}
+		printf("FAIL osd_msg(\"%s\"): %s\n", t, why);
+		fails++;
+	}
+}
+
+/* the messages' glyphs in the text layer's power-up font (16 bytes a
    glyph, one hex byte a line): none blank but the space */
 static void font_check(const char *path)
 {
 	static unsigned char font[4096];
-	static const char text[] = "FIRMWARE MISMATCH";
-	unsigned i, k, n = 0, v;
+	unsigned i, k, m, n = 0, v;
 	FILE *f = fopen(path, "r");
 	if (!f) { perror(path); exit(2); }
 	while (n < sizeof font && fscanf(f, "%x", &v) == 1)
 		font[n++] = (unsigned char)v;
 	fclose(f);
 	if (n != sizeof font) { printf("FAIL font %s: %u bytes, want 4096\n", path, n); fails++; return; }
-	for (i = 0; i < sizeof text - 1; i++) {
-		unsigned c = (unsigned char)text[i], ink = 0;
-		for (k = 0; k < 16; k++)
-			ink |= font[c * 16 + k];
-		if (c != ' ' && !ink) { printf("FAIL font: glyph '%c' (0x%02x) is blank\n", c, c); fails++; return; }
-	}
-	printf("PASS the message's glyphs in %s\n", path);
+	for (m = 0; m < NMSG; m++)
+		for (i = 0; msgs[m][i]; i++) {
+			unsigned c = (unsigned char)msgs[m][i], ink = 0;
+			for (k = 0; k < 16; k++)
+				ink |= font[c * 16 + k];
+			if (c != ' ' && !ink) { printf("FAIL font: glyph '%c' (0x%02x) is blank\n", c, c); fails++; return; }
+		}
+	printf("PASS the messages' glyphs in %s\n", path);
 }
 
 int main(int argc, char **argv)
@@ -245,6 +284,7 @@ int main(int argc, char **argv)
 
 	if (argc < 2) { fprintf(stderr, "usage: lockstep_test <osd_font.mem> [<firmware file>]\n"); return 2; }
 	font_check(argv[1]);
+	msg_cases();
 
 	fill();
 	trailer(3000, 0, 0, 0x5D00);

@@ -45,35 +45,46 @@ static unsigned osd2_version(void)
 	return b10 == LOCKSTEP_OSD2_MAGIC ? b11 : 0;
 }
 
-/* the OSD frames of the message, each {length, bytes}, 0 ends:
+/* The frames of a message:
    the palette (0x4C from entry 0, {mode << 6, r, g, b}): entry 0 (the
    cells' background) red, entry 1 white, both opaque;
-   the message into cells 0..16 (0x2C, char/attr pairs from cell 0; attr
+   the text into cells 0..n-1 (0x2C, char/attr pairs from cell 0; attr
    0x01: foreground 1, background 0);
-   the window (0x5C): enabled, scale 2, at (x0, y0), 17 x 1 cells; its 5th
-   byte commits palette and window at the layer's next frame.
-   Cells outside the 17 x 1 window (a soft restart's menu) stay hidden. */
-#define M(c) (c), 0x01
-static const unsigned char osd_msg[] = {
-	10, 0x4c, 0, 0x00, 0xe0, 0x3c, 0x3c, 0x00, 0xf0, 0xf0, 0xf0,
-	4 + 2 * LOCKSTEP_OSD_CHARS, 0x2c, 0, 0, 0,
-	M('F'), M('I'), M('R'), M('M'), M('W'), M('A'), M('R'), M('E'), M(' '),
-	M('M'), M('I'), M('S'), M('M'), M('A'), M('T'), M('C'), M('H'),
-	6, 0x5c, 0x03, LOCKSTEP_OSD_X0, LOCKSTEP_OSD_Y0, LOCKSTEP_OSD_CHARS, 1,
-	0
+   the window (0x5C): enabled (n = 0: off), scale 2, at (x0, y0), n x 1
+   cells; its 5th byte commits palette and window at the layer's next frame.
+   Cells outside the n x 1 window (a soft restart's menu) stay hidden. */
+static const unsigned char osd_hdr[] = {
+	0x4c, 0, 0x00, 0xe0, 0x3c, 0x3c, 0x00, 0xf0, 0xf0, 0xf0,	/* the palette */
+	0x2c, 0, 0, 0							/* the cells' header */
 };
 
-static void osd_mismatch(void)
+void osd_msg(const char *text)
 {
-	const unsigned char *p = osd_msg;
-	unsigned n;
+	const char *p;
+	unsigned i, n;
 
-	while ((n = *p++)) {
-		OSD_ON();
-		while (n--)
-			OSD_TX(*p++);
-		OSD_OFF();
+	OSD_ON();
+	for (i = 0; i < sizeof osd_hdr; i++) {
+		if (i == 10) {
+			OSD_OFF();
+			OSD_ON();
+		}
+		OSD_TX(osd_hdr[i]);
 	}
+	for (p = text; *p; p++) {
+		OSD_TX(*p);
+		OSD_TX(0x01);
+	}
+	OSD_OFF();
+	n = p - text;
+	OSD_ON();
+	OSD_TX(0x5c);
+	OSD_TX(n ? 0x03 : 0x00);
+	OSD_TX(LOCKSTEP_OSD_X0(n));
+	OSD_TX(LOCKSTEP_OSD_Y0);
+	OSD_TX(n);
+	OSD_TX(1);
+	OSD_OFF();
 }
 
 void fw_start(const unsigned char *img, unsigned size)
@@ -91,11 +102,12 @@ void fw_start(const unsigned char *img, unsigned size)
 	}
 	if (have == need && osd_have >= osd_need) {
 		printf("Firmware SDC %04x, bitstream SDC %04x\n", have, need);
+		osd_msg("");	/* the firmware starts with the window off */
 		_boot();
 	}
 	printf("Firmware does not match this bitstream (need SDC %04x, OSD layer <= %d)\n", need, osd_have);
-	osd_mismatch();		/* before ErrorCode: that stays the last hardware access (no chipset
-				   reset touches the text layer) */
+	osd_msg("FIRMWARE MISMATCH");	/* before ErrorCode: that stays the last hardware access (no
+					   chipset reset touches the text layer) */
 	ErrorCode(0x0ff);
 	boot_halt();
 }

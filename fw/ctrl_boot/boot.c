@@ -10,6 +10,7 @@
 #include "small_printf.h"
 #include "uart.h"
 #include "lockstep.h"
+#include "../ctrl/sdc.h"
 
 /* #define STANDALONE to disable anything that requires the Minimig core to be functional,
    to reduce build times when debugging host facilities. */
@@ -118,6 +119,9 @@ int main(int argc,char **argv)
 {
 	int err=0;
 	int size;
+	/* the message on the text layer; 0 = unknown (the layer survives a
+	   reset: a stale message is replaced on the first pass) */
+	const char *shown=0, *msg;
 	SPI_slow();
 
 #ifndef STANDALONE
@@ -140,10 +144,12 @@ int main(int argc,char **argv)
 		if(spi_init())
 		{
 			err=0xff0;
+			msg="NO FAT PARTITION";
 			puts("Hunting for partition\n");
 			if(FindDrive())
 			{
 				err=0x0f0;
+				msg="NO " OSDFILE;
 				if((size=LoadFile(OSDNAME,(unsigned char *)prg_start)))
 					fw_start((unsigned char *)prg_start,size);	/* boots, or ErrorCode(0x0ff) and halts */
 				else
@@ -155,7 +161,12 @@ int main(int argc,char **argv)
 			}
 		}
 		else
+		{
+			msg=SDC_R(SDC_STATUS)&SDC_ST_CARD ? "SD CARD ERROR" : "NO SD-CARD";
 			puts("Failed to initialize SD card\n");
+		}
+		if(msg!=shown)
+			osd_msg(shown=msg);	/* before ErrorCode, the pass's last hardware access */
 		ErrorCode(err);
 	}
 	return(0);

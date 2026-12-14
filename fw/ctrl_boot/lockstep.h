@@ -21,21 +21,26 @@
    byte 11 the layer version */
 #define LOCKSTEP_OSD2_MAGIC 0xB5
 
-/* The OSD's part of a mismatch: "FIRMWARE MISMATCH" in the text layer's
-   cell RAM (cells 0..16 of row 0, white on red), a 17 x 1 window at scale
-   2, centred on the 720p raster (x0 = (1280 - 17 * 16) / 2 / 8, y0 =
-   (720 - 32) / 2 / 8).  No font upload: the layer's font RAM comes up with
-   osd_font.mem.  cfide's SPI stays at the ROM's slow speed. */
-#define LOCKSTEP_OSD_CHARS 17
-#define LOCKSTEP_OSD_X0 63
+/* The ROM's messages on the OSD text layer (osd_msg): the text in the
+   layer's cell RAM (cells 0..n-1 of row 0, white on red), an n x 1 window
+   at scale 2, centred on the 720p raster (x0 = (1280 - n * 16) / 2 / 8,
+   y0 = (720 - 32) / 2 / 8).  No font upload: the layer's font RAM comes up
+   with osd_font.mem.  cfide's SPI stays at the ROM's slow speed. */
+#define LOCKSTEP_OSD_X0(n) (80 - (n))
 #define LOCKSTEP_OSD_Y0 43
 
+/* text (upper case, at most 64 characters) on the layer as above; "" hides
+   the window.  Three frames: palette, cells, window (its 5th byte the
+   commit).  The layer survives every reset: the boot loop shows the state
+   of each pass, fw_start hides it before the jump. */
+void osd_msg(const char *text);
+
 /* img = the loaded file, size = its length.  Match: one UART line with both
-   SDC versions, then _boot().  Mismatch (another SDC version, no 'SDCV'
+   SDC versions, osd_msg("") (the window off), then _boot().  Mismatch (another SDC version, no 'SDCV'
    magic, size < 8; or a text layer older than OSD2_REQUIRED, none counting
    as 0): "Firmware does not match this bitstream (need SDC %04x, OSD
-   layer <= %d)" (the bitstream's SDC version and text layer), the OSD
-   message,
+   layer <= %d)" (the bitstream's SDC version and text layer),
+   osd_msg("FIRMWARE MISMATCH"),
    ErrorCode(0x0ff) (BootDiag cyan; the last hardware access), boot_halt().
    Never returns. */
 void fw_start(const unsigned char *img, unsigned size);
