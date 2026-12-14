@@ -295,7 +295,15 @@ int ColdBoot()
 				drivesounds_enable(config.drivesounds);
 
 		}
+		else
+		{
+			if(!ErrorMask)	// a failed read has set its SD card error already
+				SetError(ERROR_FILESYSTEM,"No FAT partition on the card",0,0);
+			ErrorFatal=1;
+		}
 	}
+	else	// fatal: Enter on the error page reboots, the card is tried again
+		FatalError(ERROR_SDCARD,"SD card did not start",0,0);
 
 	// One exit, always.  Whatever went wrong above -- no card, no filesystem,
 	// no ROM -- the interrupt sources have to be enabled again to match the
@@ -304,6 +312,12 @@ int ColdBoot()
 	// but without its timers, so nothing that depends on them (drive sounds,
 	// the RTC, the HDMI re-init poll) worked again.
 	IrqSetupSources();
+
+	// The error page of a failed boot, shown here: main()'s error loop shows
+	// it only on entering, so a Reboot from that loop (the error page, the
+	// menu) that failed again left the menu closed and the error stuck.
+	if(ErrorMask)
+		ShowError();
 
 	return(result);
 }

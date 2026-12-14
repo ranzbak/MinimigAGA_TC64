@@ -364,6 +364,15 @@ $(B)/checksum.inc: $(SRC)/main.c
 $(eval $(call TEST,boot_test,$$(TD)/mock_hw.c $$(TD)/mock_sdc.c $$(SRC)/hardware.c $$(SRC)/uart.c $$(SRC)/boot.c $$(SRC)/hexdump.c,-Wno-pointer-to-int-cast -Wno-int-to-pointer-cast,))
 $(B)/boot_test $(B)/boot_test_32: $(B)/checksum.inc
 
+# coldboot_test: ColdBoot (main.c, cut out: main.c holds main()) shows the
+# error page of a failed boot itself, also on a Reboot from the error loop
+$(B)/coldboot.inc: $(SRC)/main.c
+	@mkdir -p $(@D)
+	sed -n '/^int ColdBoot()/,/^}/p' $(SRC)/main.c > $@
+	grep -q '^int ColdBoot' $@
+$(eval $(call TEST,coldboot_test,$$(SRC)/errors.c,,))
+$(B)/coldboot_test $(B)/coldboot_test_32: $(B)/coldboot.inc
+
 # atapi_test without the ISO: the ISO-backed cases are skipped, not failed
 run64-atapi_test::
 	$(B)/atapi_test /nonexistent.iso
@@ -409,7 +418,7 @@ check_io: $(SRC)/check_io.awk $(TD)/check_io.sh $(wildcard $(TD)/check_io/*)
 
 run: fmt check_io cardpath run-mock_selftest run-cue_test run-cdaudio_test run-atapi_test run-cdrom_test \
      run-openhf_test run-lib_test run-hwmap_test run-spireply_test run-diskstat_test run-swap_test run-fat_test run-mmc_test \
-     run-config_test run-hdd_test run-cdpath_test run-fdd_test run-drivesounds_test run-boot_test run-sdc_test run-sdproto_test run-rom_test run-osd2_test run-ui_test run-migrate_test
+     run-config_test run-hdd_test run-cdpath_test run-fdd_test run-drivesounds_test run-boot_test run-sdc_test run-sdproto_test run-rom_test run-osd2_test run-ui_test run-coldboot_test run-migrate_test
 
 clean:
 	$(RM) -r out mut
