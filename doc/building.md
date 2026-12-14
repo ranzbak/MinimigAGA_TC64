@@ -57,7 +57,7 @@ sudo /opt/Xilinx/Vivado/2023.2/data/xicom/cable_drivers/lin64/install_script/ins
 ## 2. Getting the source
 
 ```bash
-git clone --recursive -b 5.0-040-56mhz https://github.com/ranzbak/MinimigAGA_TC64.git
+git clone --recursive -b openaars-040-56mhz https://github.com/ranzbak/MinimigAGA_TC64.git
 cd MinimigAGA_TC64
 ```
 

@@ -2,15 +2,16 @@
 
 An Amiga in an FPGA: the Minimig AGA chipset with a pipelined MC68040 CPU
 (MMU and FPU included), for the [OpenAARS](https://github.com/ranzbak/qmtech_minimig)
-IO board version 5.0 with the QMTech "Xilinx FPGA Artix7 development board
-XC7A100T DDR3" core board. This is the `5.0-040-56mhz` branch.
+IO board, versions 4.0 and 5.0, with a QMTech XC7A100T DDR3 core board (the
+older one or the V01: [doc/building.md](doc/building.md#choose-the-board)).
+This is the `openaars-040-56mhz` branch.
 
 The IO board design is at
 [github.com/ranzbak/qmtech_minimig](https://github.com/ranzbak/qmtech_minimig).
 It's made in KiCad 5 and is free to use. The core board can be bought on eBay
 or AliExpress.
 
-**Only this board is built and maintained.** The other ports under `fpga/`
+**Only these boards are built and maintained.** The other ports under `fpga/`
 (MiST, Chameleon v1/v2, DE0-Nano, DE10-Lite, virtual) share RTL with this
 build but don't build from this branch. Tag `d3_stable` is the last version
 that builds them, with the TG68K CPU; tag `osd-832-final` is the last one with
@@ -83,7 +84,7 @@ and the flash part for step 6.
 ### 1. Get the source
 
 ```bash
-git clone --recursive -b 5.0-040-56mhz https://github.com/ranzbak/MinimigAGA_TC64.git
+git clone --recursive -b openaars-040-56mhz https://github.com/ranzbak/MinimigAGA_TC64.git
 cd MinimigAGA_TC64
 ```
 
