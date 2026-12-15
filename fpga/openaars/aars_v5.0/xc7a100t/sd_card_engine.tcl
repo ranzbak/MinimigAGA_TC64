@@ -73,9 +73,11 @@ if {[llength $sdc_spi_cells] != 0} {
     # or is the top's own (the OOC wrapper)
     set sdc_sck_reg [get_cells -quiet -hierarchical -regexp -filter {NAME =~ "^(.*[/.])?sdc_spi/sck_r_reg$"}]
     set sdc_cd_s [get_cells -quiet -hierarchical -regexp -filter {NAME =~ "^(.*[/.])?sdc_spi/cd_s[12]_reg$"}]
+    set sdc_miso_reg [get_cells -quiet -hierarchical -regexp -filter {NAME =~ "^(.*[/.])?sdc_spi/rxsh_reg\[0\]$"}]
     set sdc_missing {}
     foreach {sdc_what sdc_obj} [list \
             *sdc_spi/sck_r_reg $sdc_sck_reg \
+            {*sdc_spi/rxsh_reg[0]} $sdc_miso_reg \
             *sdc_spi/cd_s1_reg [get_cells -quiet -hierarchical -regexp -filter {NAME =~ "^(.*[/.])?sdc_spi/cd_s1_reg$"}] \
             *sdc_spi/cd_s2_reg [get_cells -quiet -hierarchical -regexp -filter {NAME =~ "^(.*[/.])?sdc_spi/cd_s2_reg$"}] \
             {port sd_m_clk}  [get_ports -quiet sd_m_clk] \
@@ -101,6 +103,10 @@ if {[llength $sdc_spi_cells] != 0} {
     set_input_delay -clock sdc_sck -clock_fall -min  0.0 [get_ports sd_m_d0]
     set_multicycle_path -setup -end 3 -from [get_ports sd_m_d0] -to [get_clocks clk_114]
     set_multicycle_path -hold  -end 2 -from [get_ports sd_m_d0] -to [get_clocks clk_114]
+    # DAT0 into its pin's IOB: rxsh[0] takes sd_m_d0 with only a clock enable, so the pad
+    # to flop delay is fixed instead of set by placement (fabric flop, 2026-12-15 builds:
+    # -1.3, +0.07 and -0.67 ns on this path).
+    set_property IOB TRUE $sdc_miso_reg
     set_false_path -from [get_ports sd_m_cdet]
     set_property ASYNC_REG TRUE $sdc_cd_s
     puts "sd_card_engine.tcl: SD card engine constraints ($sdc_sck_reg)"
