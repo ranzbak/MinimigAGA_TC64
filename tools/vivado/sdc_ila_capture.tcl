@@ -83,6 +83,7 @@ close $fh
 proc hwprobe {sig} {
     global ila
     set p [get_hw_probes -quiet sdc_$sig -of_objects $ila]
+    if {[llength $p] == 0} { set p [get_hw_probes -quiet "sdc_${sig}\\\[*" -of_objects $ila] }
     if {[llength $p] != 1} { error "sdc_ila_capture.tcl: no hardware probe sdc_$sig (sdc_ila_hwprobes.tcl sourced?)" }
     return $p
 }
@@ -112,11 +113,11 @@ proc compare {kind args} {
 }
 
 foreach p [get_hw_probes -of_objects $ila] {
-    set_property TRIGGER_COMPARE_VALUE {} $p
-    set_property CAPTURE_COMPARE_VALUE {} $p
+    catch {set_property TRIGGER_COMPARE_VALUE {} $p}	;# DATA-only probes have none
+    catch {set_property CAPTURE_COMPARE_VALUE {} $p}
 }
 set_property CONTROL.TRIGGER_POSITION $pos $ila
-set_property CONTROL.TRIGGER_MODE BASIC_ONLY $ila
+catch {set_property CONTROL.TRIGGER_MODE BASIC_ONLY $ila}	;# read-only on a core without the advanced trigger
 switch -- $trig {
     opstart {
         set_property CONTROL.TRIGGER_CONDITION AND $ila
@@ -172,5 +173,9 @@ if {[catch {upload_hw_ila_data $ila} msg]} {
 set base $outdir/sdc_ila_$trig
 write_hw_ila_data -csv_file $base.csv -force [current_hw_ila_data]
 write_hw_ila_data $base.ila -force [current_hw_ila_data]
+# wait_on_hw_ila can return at its timeout without an error: an upload
+# without samples is a timeout too
+set fh [open $base.csv]; set lines [llength [split [string trim [read $fh]] "\n"]]; close $fh
+if {$lines <= 2} { set triggered 0 }
 puts "=== [expr {$triggered ? {TRIGGERED} : {NOT TRIGGERED (timeout)}}]: $base.csv, $base.ila ==="
 close_hw_manager

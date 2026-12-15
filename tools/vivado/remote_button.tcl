@@ -28,7 +28,8 @@ run_state_hw_jtag IDLE
 
 scan_ir_hw_jtag $IRLEN -tdi $IR_IDCODE
 set id [scan_dr_hw_jtag 32 -tdi 00000000]
-if {[format %08X [expr {0x$id & 0x$IDCODE_MASK}]] ne $IDCODE_WANT} {
+puts "=== IDCODE scan: '$id'"
+if {![string is xdigit -strict $id] || [format %08X [expr {[scan $id %x] & [scan $IDCODE_MASK %x]}]] ne $IDCODE_WANT} {
     close_hw_target
     error "remote_button.tcl: IDCODE $id is not an xc7a100t alone on the chain: nothing sent"
 }
