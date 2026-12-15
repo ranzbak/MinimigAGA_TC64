@@ -1101,10 +1101,12 @@ static int busy_end(void)
    bytes for its R1) ends a CMD18 stream, its busy's end.  On an idle card
    all of it is ignored or answered with an R1 nobody reads.  Each wait is
    bounded (T_BUSY), each XFER by its count; -1: the peripheral refused or
-   gave no DONE (no peripheral), else 0 (card gone shows at CMD0).  Only
-   on a re-init (a card in use since sd_forget): the first init after
-   power-on or the firmware's start follows the boot ROM's, which leaves
-   the card idle, and keeps MMC_Init's command sequence (the goldens) */
+   gave no DONE (no peripheral), else 0 (card gone shows at CMD0).  On
+   every init, the first after the firmware's start included: a reset of
+   the machine (the boot ROM, or ColdBoot without it) can come in the
+   middle of a CMD25 / CMD18 with the card powered, and neither CMD0 nor
+   the boot ROM's 80 clocks get it out (2026-12-15: after a reset "SD CARD
+   ERROR" / SD_E_NOCARD on every build until the card was re-inserted). */
 static int stop_any(void)
 {
 	static const unsigned char fd = 0xFD;
@@ -1150,7 +1152,7 @@ int sd_init(void)
 	sd_type = 0;
 	sdc_init();			/* SCK 400 kHz, CS off, FIFOs empty */
 	/* >= 74 clocks with CS high, then CS on (a re-init: any transfer stopped) */
-	if (run(SDC_OP_XFER, 10) < 0 || sdc_select(1) || (inited && stop_any() < 0)) {
+	if (run(SDC_OP_XFER, 10) < 0 || sdc_select(1) || stop_any() < 0) {
 		init_line("no peripheral", 0xFF);
 		return 0;
 	}

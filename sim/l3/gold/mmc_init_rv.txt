@@ -5,6 +5,9 @@
 # fw/ctrl/test/gold/mmc_init_cmds.txt, the golden mmc_test checks the
 # real mmc.c against on the same card model (that file names the run they
 # came from); a change there is a change here.
+# Since 2026-12-15 every init first ends any transfer the card was left in
+# (sdproto.c stop_any: 520 FF, the stop token FD, CMD12): the CMD12 below.
+CMD12 arg=00000000
 CMD0 arg=00000000
 CMD8 arg=000001aa
 CMD55 arg=00000000

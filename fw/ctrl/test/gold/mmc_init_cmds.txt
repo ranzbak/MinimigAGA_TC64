@@ -4,6 +4,9 @@
 #   SIM=verilator RUNTAG=p3t10sd XARGS=+SD_LOG=1 bash sim/host_bridge/run.sh boot
 #   grep '^SD: [0-9]' sim/host_bridge/run_p3t10sd/tb_boot_x0_s8_j0.log | sed '/ CMD58 /q' | awk '{print $3, $4}'
 # (model defaults: 2 ACMD41 polls answered idle, the third ready)
+# Since 2026-12-15 every init first ends any transfer the card was left in
+# (sdproto.c stop_any: 520 FF, the stop token FD, CMD12): the CMD12 below.
+CMD12 arg=00000000
 CMD0 arg=00000000
 CMD8 arg=000001aa
 CMD55 arg=00000000
