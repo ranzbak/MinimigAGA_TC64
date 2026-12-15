@@ -24,8 +24,13 @@ set_multicycle_path -hold  -start 3 -from [get_clocks clk_114] -to [get_clocks d
 # clock-to-clock rules above must not relax these; they are single-cycle and short. Cell-scoped
 # exceptions take precedence over the clock-scoped ones. (Vivado TIMING-46 list.)
 # (Written out explicitly: Vivado silently drops foreach/if in an XDC at implementation.)
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/amiga_clk/clk7_en_reg_reg}] -to [get_cells -quiet {openaars_virtual_top/sdram/clk7_enD_reg}]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/amiga_clk/clk7_en_reg_reg}] -to [get_cells -quiet {openaars_virtual_top/sdram/clk7_enD_reg}]
+# clk7_en: EVERY clk_114 consumer, not only sdram/clk7_enD.  sdram_ctrl.v resyncs its
+# 16-phase sdram_state on (clk7_enD & ~clk7_en), the raw clk7_en term included; under the
+# 4-cycle rule above that path was routed at 13-15 ns, the edge was never seen, sdram_state
+# free-ran at its power-up phase and the 68040 died on its first chip-bus cycle while the
+# host port still worked (2026-12-15, builds head_oldcore_00e9687 / corefix_59a2744).
+set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/amiga_clk/clk7_en_reg_reg}] -to [get_clocks clk_114]
+set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/amiga_clk/clk7_en_reg_reg}] -to [get_clocks clk_114]
 set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/aud_tick_reg}] -to [get_cells -quiet {openaars_virtual_top/aud_tick_d_reg}]
 set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/aud_tick_reg}] -to [get_cells -quiet {openaars_virtual_top/aud_tick_d_reg}]
 set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/hostcpu/hw_req_reg}] -to [get_cells -quiet {openaars_virtual_top/mycfide/i2c_master.my_i2c_mmio/_req_reg}]
