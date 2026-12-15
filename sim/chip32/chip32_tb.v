@@ -804,4 +804,8 @@ initial begin
   $finish;
 end
 
+`ifdef PH_MON
+`include "ph_mon.vh"
+`endif
+
 endmodule
