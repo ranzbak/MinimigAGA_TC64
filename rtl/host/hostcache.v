@@ -244,6 +244,10 @@ begin
 	if(!reset_n) begin
 		zstate<=zINIT;
 		zreadword_burst<=1'b0;
+		// a reset can come while a request is open; only zWRITE / zFILL1
+		// drop it, so it would stay up and 'complete' never come back:
+		// the first access after the reset waits forever (2026-12-15)
+		sdram_req<=1'b0;
 	end
 end
 
