@@ -52,6 +52,7 @@ entity cfide is
         debugTxD      : out std_logic;
         debugRxD      : in  std_logic;
         menu_button   : in  std_logic                     := '1';
+        reset_button  : in  std_logic                     := '1'; -- a board reset button for the firmware (0 = held)
         -- FPGA die temperature, the XADC's raw 12-bit reading (rtl/soc/fpga_temp.v).
         -- Defaulted, so a build without the XADC needs no change here; such a
         -- build also leaves CORE_CAPS_TEMP clear, and the firmware then does
@@ -131,7 +132,7 @@ architecture rtl of cfide is
     signal platform_select : std_logic;
     signal timer_select    : std_logic;
     signal SPI_select      : std_logic;
-    signal platformdata    : std_logic_vector(15 downto 0); -- X"000" & "0" & spirtcpresent & "1" & menu_button
+    signal platformdata    : std_logic_vector(15 downto 0); -- X"000" & reset_button & spirtcpresent & "1" & menu_button
     signal IOdata          : std_logic_vector(15 downto 0);
     signal I2Cdata         : std_logic_vector(15 downto 0);
     signal IOcpuena        : std_logic;
@@ -264,7 +265,7 @@ begin
 
     spirtcpresent <= '1' when havespirtc = true else '0';
 
-    platformdata <= X"000" & "0" & spirtcpresent & "1" & menu_button; -- Reconfig not currently supported, 32 meg of RAM, menu button.
+    platformdata <= X"000" & reset_button & spirtcpresent & "1" & menu_button; -- reset button, SPI RTC, 32 meg of RAM, menu button.
     IOdata       <= sd_in;
 
     process(clk_28)

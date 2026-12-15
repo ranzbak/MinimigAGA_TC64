@@ -220,6 +220,7 @@ architecture rtl of chameleon_toplevel is
 		PLL_LOCKED  :   out std_logic;
 		RESET_N 		:   in STD_LOGIC;
 		MENU_BUTTON :   IN STD_LOGIC;
+		RESET_BUTTON_N : IN STD_LOGIC;
 		LED_POWER	:	 OUT STD_LOGIC;
 		LED_DISK		:	 OUT STD_LOGIC;
 		CTRL_TX		:	 OUT STD_LOGIC;
@@ -440,6 +441,7 @@ PORT map
 		LED_POWER => led_green,
 		RESET_N => reset_n,
 		MENU_BUTTON => (not power_button) and usart_cts,
+		RESET_BUTTON_N => '1',
 		CTRL_TX => rs232_txd,
 		CTRL_RX => rs232_rxd,
 		AMIGA_TX => midi_txd,

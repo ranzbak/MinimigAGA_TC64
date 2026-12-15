@@ -224,6 +224,9 @@ wire        amiga_key_stb;
 // LED
 wire        led_fpower;
 wire        led_disk;
+// the reset button (reset_button below)
+wire        rb_btn_n, rb_long, rb_blink, icap_csib;
+wire [31:0] icap_din;
 
 // Serial
 wire        ctrl_tx;
@@ -315,7 +318,7 @@ wire  hd_frd;
 //assign reset_n = !reset_28; // Only release reset when PLL is stable
 
 // LED
-assign led_power = ~led_fpower;
+assign led_power = rb_long ? rb_blink : ~led_fpower;	// blinks once the reset button is held 3 s
 assign led_fdisk  = ~led_disk;
 assign led_user = sd_cs;
 assign led_hdisk = ~(hd_frd | hd_fwr);
@@ -360,6 +363,22 @@ sync_buttons sync_buttons_i (
   .button_osd_in(button_osd_in),
   .osd_button(button_osd_n),
   .reset_button_n(button_reset_n)
+);
+
+// The reset button: a press is a firmware Reboot, a 3 s hold reloads the
+// FPGA from flash (sync_buttons.v reset_button); it no longer drives gen_reset.
+reset_button reset_button_i (
+  .clk(clk_28),
+  .button_n(button_reset_n),
+  .btn_n(rb_btn_n),
+  .long_held(rb_long),
+  .blink(rb_blink),
+  .icap_csib(icap_csib),
+  .icap_i(icap_din)
+);
+
+ICAPE2 #(.ICAP_WIDTH("X32")) icap_reload (
+  .CLK(clk_28), .CSIB(icap_csib), .RDWRB(1'b0), .I(icap_din), .O()
 );
 
 // UART Either Debug
@@ -443,7 +462,7 @@ gen_reset #(
 ) myReset (
   .clk(clk_28), // Needs to be crystal clock
   .enable(1'b1),
-  .button(!button_reset_n), // pin is active low, module needs active high
+  .button(1'b0), // power-on only: the button is reset_button's (above)
   .initial_reset(),
   .reset(),
   .nreset(reset_n)
@@ -614,6 +633,7 @@ minimig_virtual_top
   .LED_POWER(led_fpower),
   .LED_DISK(led_disk),
   .MENU_BUTTON(button_osd_n),
+  .RESET_BUTTON_N(rb_btn_n),
   .CTRL_TX(ctrl_tx),
   .CTRL_RX(ctrl_rx),
   .AMIGA_TX(amiga_tx),

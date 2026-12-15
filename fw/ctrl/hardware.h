@@ -122,12 +122,14 @@ extern unsigned long osd_rdy_timeouts;
 // On read:
 //   Bit 0 -> menu button
 //   Bit 1 -> 32meg supported
+//   Bit 3 -> reset button, 0 = held
 //   Bit 8 -> Reconfig supportred 
 
 #define PLATFORM (*(volatile unsigned short *)0xFFFFFFC0)
 #define PLATFORM_MENUBUTTON 0
 #define PLATFORM_32MEG 1
 #define PLATFORM_SPIRTC 2
+#define PLATFORM_RESETBUTTON 3	/* 0 = the board's reset button held (OpenAARS; 1 elsewhere) */
 #define PLATFORM_RECONFIG 8
 
 // On write:
