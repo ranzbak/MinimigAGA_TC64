@@ -157,6 +157,7 @@ architecture RTL of minimig_de0_nano_top is
 		LED_POWER	:	 OUT STD_LOGIC;
 		LED_DISK    :   OUT STD_LOGIC;
 		MENU_BUTTON :   IN STD_LOGIC;
+		RESET_BUTTON_N : IN STD_LOGIC;
 		CTRL_TX		:	 OUT STD_LOGIC;
 		CTRL_RX		:	 IN STD_LOGIC;
 		AMIGA_TX		:	 OUT STD_LOGIC;
@@ -245,6 +246,7 @@ PORT map
 		LED_POWER => LEDG(0),
 		LED_DISK => LEDG(1),
 		MENU_BUTTON => KEY(1),
+		RESET_BUTTON_N => '1',
 		CTRL_TX => open,
 		CTRL_RX => '1',
 		AMIGA_TX => UART_TXD,

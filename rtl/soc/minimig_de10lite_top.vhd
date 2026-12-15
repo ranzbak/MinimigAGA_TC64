@@ -155,6 +155,7 @@ architecture RTL of DE10liteToplevel is
 		LED_POWER	:	 OUT STD_LOGIC;
 		LED_DISK    :   OUT STD_LOGIC;
 		MENU_BUTTON :   IN STD_LOGIC;
+		RESET_BUTTON_N : IN STD_LOGIC;
 		CTRL_TX		:	 OUT STD_LOGIC;
 		CTRL_RX		:	 IN STD_LOGIC;
 		AMIGA_TX		:	 OUT STD_LOGIC;
@@ -260,6 +261,7 @@ PORT map
 		LED_POWER => LEDR(0),
 		LED_DISK => LEDR(1),
 		MENU_BUTTON => KEY(1),
+		RESET_BUTTON_N => '1',
 		CTRL_TX => rs232_txd,
 		CTRL_RX => rs232_rxd,
 		AMIGA_TX => amiga_txd,
