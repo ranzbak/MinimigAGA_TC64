@@ -38,3 +38,8 @@ create_generated_clock -name clk_148 [get_pins clk_hdmi/CLKOUT0]
 # The DDR3 island has its own PLL (rtl/ddr3/ddr3_pll.v) off this same clk_50;
 # its four generated clocks and the asynchronous clock group against the Minimig
 # clocks above are declared in ddr3.xdc.
+
+# Remote buttons (minimig_openaars_top.v remote_bscan, BSCANE2 USER3): its TCK
+# runs the 2-bit register; clk_28 takes the bits through two flops.
+create_clock -name remote_tck -period 50.000 [get_pins remote_bscan/TCK]
+set_clock_groups -asynchronous -group [get_clocks remote_tck]
