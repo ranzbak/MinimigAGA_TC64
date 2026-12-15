@@ -47,7 +47,7 @@ wire        pin_cas;   assign #T_CO pin_cas  = sd_cas;
 wire        pin_we;    assign #T_CO pin_we   = sd_we;
 wire [ 1:0] pin_dqm;   assign #T_CO pin_dqm  = sd_dqm;
 
-wire        sd_oe = u_sdram.sdata_oe;
+wire        sd_oe = !u_sdram.sdata_oe_n[0];
 reg         sd_oe_d = 1'b0;
 always @(sd_oe) sd_oe_d <= #T_CO sd_oe;
 reg  [15:0] sd_out_d;
