@@ -15,9 +15,10 @@
 #include "../ctrl/sdc.h"
 
 /* wait-op bounds, TIMEOUT units of 144.4 us (as fw/ctrl/sdproto.c):
-   R1 2.3 ms, read token 250 ms */
+   R1 2.3 ms, read token 250 ms, busy 1 s */
 #define T_NCR    16
 #define T_TOKEN  1732
+#define T_BUSY   6926
 /* SCK from a read's 3rd try on, for the rest of the boot: 4.1 MHz */
 #define DIV_SLOW 13
 /* STATUS of a wait op that found no byte */
@@ -102,6 +103,34 @@ static void rx4(unsigned char *p)
 		p[i] = SDC_R(SDC_RXB);
 }
 
+/* WAIT_EQ FF (MATCH is FF) bounded by T_BUSY: a busy card's end */
+static void busy_end(void)
+{
+	SDC_W(SDC_TIMEOUT, T_BUSY);
+	run(SDC_OP_WAIT_EQ, 0);
+}
+
+/* Before CMD0, CS asserted: end any transfer a reset left the card in, as
+   fw/ctrl/sdproto.c's stop_any (its comment has the why of each part).  A
+   reset of the machine does not power the card down; one in the middle of
+   a CMD25 / CMD18 ignores CMD0, and every boot then failed with "SD CARD
+   ERROR" until the card was re-inserted (2026-12-15).  520 FF finish a
+   block being received, busy's end; the stop token FD ends a CMD25, 15 FF,
+   busy's end; CMD12 (cmd(): its R1 or none) ends a CMD18, busy's end.  An idle card ignores
+   all of it or answers with an R1 nobody reads. */
+static void stop_any(void)
+{
+	run(SDC_OP_XFER, 520);
+	busy_end();
+	SDC_W(SDC_TXB, 0xFD);
+	run(SDC_OP_XFER | SDC_X_TX, 1);
+	run(SDC_OP_TX_FLUSH, 0);
+	run(SDC_OP_XFER, 15);
+	busy_end();
+	cmd(12, 0);		/* its R1 is not looked at; bounded, 4 tries */
+	busy_end();
+}
+
 /* "SD init: <step> <r1>" (FF: no R1) */
 static int step(const char *s, int r)
 {
@@ -127,6 +156,7 @@ int spi_init(void)
 	SDC_W(SDC_CFG, SDC_DIV_INIT);	/* 400 kHz, CS off */
 	run(SDC_OP_XFER, 10);		/* 80 clocks with CS high */
 	SDC_W(SDC_CFG, SDC_CFG_CS | SDC_DIV_INIT);
+	stop_any();
 	if (step("CMD0", cmd(0, 0)) != 0x01)
 		return 0;
 	r1 = step("CMD8", cmd(8, 0x1AA));
