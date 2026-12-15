@@ -11,42 +11,30 @@ set_false_path -to [get_ports {io_scl io_sda js_cs js_mosi js_sck max_i2s max_lr
 ###############################################################################
 # Chipset (dll_28) <-> system (clk_114): phase-aligned 1:4 siblings from one MMCM.
 #
-# dll_28 -> clk_114 (slow to fast): data launched on the 28 MHz edge is stable for 4 fast
-# cycles; relax the CAPTURE edge (-end on both, so the hold check stays on the launch edge).
-set_multicycle_path -setup -end 4 -from [get_clocks dll_28] -to [get_clocks clk_114]
-set_multicycle_path -hold  -end 3 -from [get_clocks dll_28] -to [get_clocks clk_114]
-# clk_114 -> dll_28 (fast to slow): consumers sample on the 28 MHz edge; relax the LAUNCH edge.
-set_multicycle_path -setup -start 4 -from [get_clocks clk_114] -to [get_clocks dll_28]
-set_multicycle_path -hold  -start 3 -from [get_clocks clk_114] -to [get_clocks dll_28]
+# Every crossing is single-cycle (Vivado's default, no rule): a 28 MHz register is stable for
+# 4 fast cycles, but a clk_114 consumer may read it in any of them, and only the consumer
+# knows which.  Two rules below say where it is known.  There used to be a blanket 4-cycle
+# rule both ways; it hid two latent faults (findings: 2026-12-15 audit):
+#   - clk7_en into sdram_ctrl's phase resync, routed at 15 ns: the edge was never seen,
+#     sdram_state free-ran and the 68040 died while the host port worked (white screen);
+#   - the chipset address into sdram_ctrl's ph1, which has 2 cycles, not 4 (below).
+# Every get_cells here is without -quiet: a pattern that stops matching must warn, not drop.
 
-# Direct flip-flop to flip-flop crossings between dll_28 and clk_114 whose consumer samples on
-# every cycle (edge detectors, enables, configuration bits latched into the CPU island). The
-# clock-to-clock rules above must not relax these; they are single-cycle and short. Cell-scoped
-# exceptions take precedence over the clock-scoped ones. (Vivado TIMING-46 list.)
-# (Written out explicitly: Vivado silently drops foreach/if in an XDC at implementation.)
-# clk7_en: EVERY clk_114 consumer, not only sdram/clk7_enD.  sdram_ctrl.v resyncs its
-# 16-phase sdram_state on (clk7_enD & ~clk7_en), the raw clk7_en term included; under the
-# 4-cycle rule above that path was routed at 13-15 ns, the edge was never seen, sdram_state
-# free-ran at its power-up phase and the 68040 died on its first chip-bus cycle while the
-# host port still worked (2026-12-15, builds head_oldcore_00e9687 / corefix_59a2744).
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/amiga_clk/clk7_en_reg_reg}] -to [get_clocks clk_114]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/amiga_clk/clk7_en_reg_reg}] -to [get_clocks clk_114]
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/aud_tick_reg}] -to [get_cells -quiet {openaars_virtual_top/aud_tick_d_reg}]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/aud_tick_reg}] -to [get_cells -quiet {openaars_virtual_top/aud_tick_d_reg}]
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/hostcpu/hw_req_reg}] -to [get_cells -quiet {openaars_virtual_top/mycfide/i2c_master.my_i2c_mmio/_req_reg}]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/hostcpu/hw_req_reg}] -to [get_cells -quiet {openaars_virtual_top/mycfide/i2c_master.my_i2c_mmio/_req_reg}]
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/hostcpu/wr_reg}] -to [get_cells -quiet {openaars_virtual_top/mycfide/i2c_master.my_i2c_mmio/_wr_reg}]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/hostcpu/wr_reg}] -to [get_cells -quiet {openaars_virtual_top/mycfide/i2c_master.my_i2c_mmio/_wr_reg}]
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/minimig/autoconfig/board_configured_reg[0]}] -to [get_cells -quiet {openaars_virtual_top/tg68k/z2ram_ena_reg}]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/minimig/autoconfig/board_configured_reg[0]}] -to [get_cells -quiet {openaars_virtual_top/tg68k/z2ram_ena_reg}]
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/minimig/autoconfig/board_configured_reg[1]}] -to [get_cells -quiet {openaars_virtual_top/tg68k/z3ram_ena_reg}]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/minimig/autoconfig/board_configured_reg[1]}] -to [get_cells -quiet {openaars_virtual_top/tg68k/z3ram_ena_reg}]
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/minimig/autoconfig/board_configured_reg[2]}] -to [get_cells -quiet {openaars_virtual_top/tg68k/z3ram2_ena_reg}]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/minimig/autoconfig/board_configured_reg[2]}] -to [get_cells -quiet {openaars_virtual_top/tg68k/z3ram2_ena_reg}]
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/minimig/autoconfig/board_configured_reg[3]}] -to [get_cells -quiet {openaars_virtual_top/tg68k/z3ram3_ena_reg}]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/minimig/autoconfig/board_configured_reg[3]}] -to [get_cells -quiet {openaars_virtual_top/tg68k/z3ram3_ena_reg}]
-set_multicycle_path -setup 1 -from [get_cells -quiet {openaars_virtual_top/tg68k/uds2_reg}] -to [get_cells -quiet {openaars_virtual_top/minimig/CPU1/l_uds2_reg}]
-set_multicycle_path -hold  0 -from [get_cells -quiet {openaars_virtual_top/tg68k/uds2_reg}] -to [get_cells -quiet {openaars_virtual_top/minimig/CPU1/l_uds2_reg}]
+# Rule 1: chipset -> sdram_ctrl, 2 cycles.  The chipset loads its registers on the dll_28
+# edge 2 fast cycles before sdram_ctrl's ph1, where it reads chipAddr, the byte enables,
+# chip_dma and chipRW and loads the slot registers from them (sim/chip32 -DPH_MON, measured
+# minimum 2).  Its later reads have more (snoop 4, chipWR 9, chipWR2 11); 2 covers all.
+set sdram_ctrl_regs [get_cells -hier -filter {NAME =~ openaars_virtual_top/sdram/* && IS_SEQUENTIAL}]
+set_multicycle_path -setup -end 2 -from [get_clocks dll_28] -to $sdram_ctrl_regs
+set_multicycle_path -hold  -end 1 -from [get_clocks dll_28] -to $sdram_ctrl_regs
+
+# Rule 2: 28 MHz signals that clk_114 reads on EVERY cycle stay single-cycle, also into
+# sdram_ctrl (a -from cell exception outranks Rule 1's -from clock): clk7_en (the resync's
+# edge detector, sdram_ctrl.v:412) and the system reset nresetLoc (all flops leave reset on
+# the same cycle).
+set every_cycle [get_cells {openaars_virtual_top/amiga_clk/clk7_en_reg_reg myReset/nresetLoc_reg}]
+set_multicycle_path -setup 1 -from $every_cycle -to [get_clocks clk_114]
+set_multicycle_path -hold  0 -from $every_cycle -to [get_clocks clk_114]
 
 ###############################################################################
 # Minimig / SDRAM domains <-> HDMI domain (clk_148).

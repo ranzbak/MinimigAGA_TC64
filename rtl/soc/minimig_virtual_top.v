@@ -252,6 +252,11 @@ wire           reg_status;
 
 // tg68
 wire           tg68_rst;
+// tg68_rst (active low) comes from the OSD's cpurst on dll_28 and fans out to ~1300 clk_114
+// flops (CPU wrapper, both caches).  One clk_114 stage makes that fan-out a timed single-cycle
+// path; dll_28 and clk_114 are phase-aligned MMCM siblings, so no synchroniser is needed.
+reg            tg68_rst_114 = 1'b0;
+always @(posedge CLK_114) tg68_rst_114 <= tg68_rst;
 wire [ 16-1:0] tg68_dat_in;
 wire [ 16-1:0] tg68_dat_in2;
 wire [ 16-1:0] tg68_dat_out;
@@ -728,7 +733,7 @@ TG68K #(
 ) tg68k (
     .clk          (CLK_114          ),
     .clk_cpu      (CLK_38           ),
-    .reset        (tg68_rst         ),
+    .reset        (tg68_rst_114     ),
     .clkena_in    (tg68_ena28       ),
     .IPL          (tg68_IPL         ),
     .dtack        (tg68_dtack       ),
@@ -843,7 +848,7 @@ wire           hostce;
 
 //sdram sdram (
 sdram_ctrl sdram (
-    .cache_rst    (tg68_rst         ),
+    .cache_rst    (tg68_rst_114     ),
     .cache_inhibit(cache_inhibit    ),
     .cacheline_clr(cacheline_clr    ),
     .cpu_cache_ctrl (tg68_CACR_out    ),
@@ -928,7 +933,7 @@ if (haveddr3) begin : g_ddr3_fastram
 ddr3_fastram ddr3_fastram_i (
     .sysclk         (CLK_114          ),
     .reset_in       (sdctl_rst        ),
-    .cache_rst      (tg68_rst         ),
+    .cache_rst      (tg68_rst_114     ),
     .cacheline_clr  (cacheline_clr    ),
     .cpu_cache_ctrl (tg68_CACR_out    ),
     .ddr_ready      (tg68_ddrready    ),
