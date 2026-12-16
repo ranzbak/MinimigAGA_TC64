@@ -160,10 +160,16 @@ reg  [ 2-1:0] slot2_dqm2;
 reg           init_done;
 reg  [26-1:0] slot1_addr;
 reg  [26-1:0] slot2_addr;
+// The DQ pins' three registers sit in each pin's IOB (Xilinx; other tools ignore IOB):
+// read capture, write data and output enable.  A fabric flop's pad delay changes with
+// placement, an IOB flop's does not.  The enable is one active-low copy per pin (the
+// IOB T flop drives one OBUFT, without an inverter); keep stops synthesis merging them.
+(* IOB = "TRUE" *)
 reg  [16-1:0] sdata_reg;
+(* IOB = "TRUE" *)
 reg  [16-1:0] sdata_out;
-(* MAX_FANOUT = 8 *)
-reg           sdata_oe;
+(* IOB = "TRUE", keep = "true" *)
+reg  [16-1:0] sdata_oe_n = 16'hFFFF;
 reg  [26-1:2] zmAddr;
 wire          ccache_fill;
 wire          ccachehit;
@@ -470,7 +476,10 @@ end
 // 22 downto 10: row
 // 9 downto 1: column
 
-assign sdata = sdata_oe ? sdata_out : 16'bzzzzzzzzzzzzzzzz;
+genvar sdi;
+generate for (sdi = 0; sdi < 16; sdi = sdi + 1) begin : g_sdata
+    assign sdata[sdi] = sdata_oe_n[sdi] ? 1'bz : sdata_out[sdi];
+end endgenerate
 
 always @ (posedge sysclk) begin
     if(!reset) begin
@@ -479,7 +488,7 @@ always @ (posedge sysclk) begin
         slot2_type                <= #1 IDLE;
         refreshcnt                <= #1 REFRESHSCHEDULE;
     end
-    sdata_oe                    <= #1 1'b0;
+    sdata_oe_n                  <= #1 16'hFFFF;
     sd_cmd                      <= #1 CMD_INHIBIT;
     sdaddr                      <= #1 13'b0;
     ba                          <= #1 2'b00;
@@ -527,7 +536,7 @@ always @ (posedge sysclk) begin
                     sdaddr[12:3]        <= #1 {1'b0, 1'b0, 1'b0, slot2_addr[25], slot2_addr[9:4]}; // Can't auto-precharge, since we need to interrupt the burst
                     sdaddr[2:0]         <= #1 slot2_addr[3:1];
                     sdata_out           <= #1 writebufferWR_reg;
-                    sdata_oe            <= #1 1'b1;
+                    sdata_oe_n          <= #1 16'h0000;
                     ba                  <= #1 slot2_bank;
                     sd_cmd              <= #1 CMD_WRITE;
                     dqm                 <= #1 slot2_dqm;
@@ -633,7 +642,7 @@ always @ (posedge sysclk) begin
                     sdaddr[12:3]        <= #1 {1'b0, 1'b0, 1'b1, slot2_addr[25], slot2_addr[9:4]}; // auto-precharge
                     sdaddr[2:0]         <= #1 slot2_addr[3:1] + 1'd1;
                     sdata_out           <= #1 writebufferWR2_reg;
-                    sdata_oe            <= #1 1'b1;
+                    sdata_oe_n          <= #1 16'h0000;
                     ba                  <= #1 slot2_bank;
                     dqm                 <= #1 slot2_dqm2;
                     sd_cmd              <= #1 CMD_WRITE;
@@ -680,7 +689,7 @@ always @ (posedge sysclk) begin
                         CPU_WRITECACHE: sdata_out <= #1 writebufferWR_reg;
                         default :       sdata_out <= #1 hostWR[31:16];
                     endcase
-                    sdata_oe            <= #1 1'b1;
+                    sdata_oe_n          <= #1 16'h0000;
                     writebuffer_hold    <= #1 1'b0; // indicate to WriteBuffer that it's safe to accept the next write
                 end
                 cache_fill_1          <= #1 1'b1;
@@ -740,7 +749,7 @@ always @ (posedge sysclk) begin
                         CPU_WRITECACHE: sdata_out <= #1 writebufferWR2_reg;
                         default :       sdata_out <= #1 hostWR[15:0];
                     endcase
-                    sdata_oe            <= #1 1'b1;
+                    sdata_oe_n          <= #1 16'h0000;
                     sd_cmd              <= #1 CMD_WRITE;
                     dqm                 <= #1 slot1_dqm2;
                 end

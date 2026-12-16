@@ -150,7 +150,7 @@ wire        pin_cas;   assign #T_CO pin_cas  = sd_cas;
 wire        pin_we;    assign #T_CO pin_we   = sd_we;
 wire [1:0]  pin_dqm;   assign #T_CO pin_dqm  = dqm;
 
-wire        oe = dut.sdata_oe;
+wire        oe = !dut.sdata_oe_n[0];
 reg         oe_d = 1'b0;      always @(oe)            oe_d     <= #T_CO oe;
 reg  [15:0] dq_out_d;         always @(dut.sdata_out) dq_out_d <= #T_CO dut.sdata_out;
 wire [15:0] dq_pin = oe_d ? dq_out_d : 16'bz;
