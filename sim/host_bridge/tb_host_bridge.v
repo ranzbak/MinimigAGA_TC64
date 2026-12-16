@@ -222,7 +222,7 @@ module tb_host_bridge #(
 
   sdram_host_model ram (
     .clk(clk114), .ram_req(ram_req), .ram_ack(ram_ack), .ram_d(ram_d),
-    .addr(hostaddr), .q(hostWR), .sel(hostsel), .wr(host_we)
+    .addr(hostaddr), .q(hostWR), .sel(hostsel), .wr(host_we), .rst_n(cpu_reset_n)
   );
 
   // ------------------------------------------------------------- cfide
@@ -265,7 +265,7 @@ module tb_host_bridge #(
     .addr(hostaddr), .d(hostWR[15:0]), .q(hw_d), .req(hw_req), .wr(host_we), .ack(hw_ack),
     .sd_di(miso), .sd_cs(sd_cs), .sd_clk(sd_clk), .sd_do(sd_do),
     .sd_dimm(miso), .sd_ack(1'b1),
-    .debugTxD(), .debugRxD(1'b1), .menu_button(1'b1),
+    .debugTxD(), .debugRxD(1'b1), .menu_button(1'b1), .reset_button(1'b1),
     .xadc_temp(16'h0000),
     .scandoubler(scandoubler), .audio_ena(audio_ena), .audio_clear(audio_clear),
     .audio_buf(1'b1), .audio_amiga(1'b0), .vbl_int(vbl_int), .interrupt(cfide_int),
@@ -302,6 +302,21 @@ module tb_host_bridge #(
   always @(posedge clk114) cyc <= cyc + 1;
   reg [8*16-1:0] test;
   integer verbose = 0, timeout = 3000000;
+
+  // t_rstram: nReset low on the 3rd ram_req of the run, while that access is
+  // open (a reset during an SDRAM access); the program then runs again
+  integer rst_ram_n = 0;
+  always @(posedge ram_req) if (test == "t_rstram" && cpu_reset_n) begin
+    rst_ram_n = rst_ram_n + 1;
+    if (rst_ram_n == 3) begin
+      @(negedge clk114);
+      cpu_reset_n = 1'b0;
+      $display("t_rstram: nReset low during the 3rd ram_req");
+      repeat (16) @(posedge clk114);
+      @(negedge clk114);
+      cpu_reset_n = 1'b1;
+    end
+  end
   reg     is_boot = 1'b0;          // +TEST=boot, boot_nofile, boot_mismatch, fwboot*
 
   task bench_error(input [8*120-1:0] msg);

@@ -41,7 +41,10 @@ module sdram_host_model #(
   input  wire [31:2] addr,
   input  wire [31:0] q,
   input  wire [3:0]  sel,
-  input  wire        wr
+  input  wire        wr,
+  // the bridge's reset is sdram_ctrl's init_done: the controller re-initialises
+  // under it and an open request is dropped (TEST=t_rstram)
+  input  wire        rst_n
 );
 
   localparam HW = 22;               // halfword index bits: 8 MB
@@ -124,7 +127,10 @@ module sdram_host_model #(
 
   always @(posedge clk) begin
     ram_ack <= 1'b0;
-    if (burst >= 0) begin
+    if (!rst_n) begin
+      burst = -1;
+      lat_left = -1;
+    end else if (burst >= 0) begin
       burst = burst + 1;
       if (burst < 8) ram_d <= mem[burst_hw(burst)];
       else           burst = -1;
