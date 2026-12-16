@@ -207,7 +207,7 @@ module tb_l3 #(
 
   sdram_host_model ram (
     .clk(clk114), .ram_req(ram_req), .ram_ack(ram_ack), .ram_d(ram_d),
-    .addr(hostaddr), .q(hostWR), .sel(hostsel), .wr(host_we)
+    .addr(hostaddr), .q(hostWR), .sel(hostsel), .wr(host_we), .rst_n(cpu_reset_n)
   );
 
   // ------------------------------------------------------------- cfide
