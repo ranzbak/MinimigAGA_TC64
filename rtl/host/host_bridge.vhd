@@ -191,6 +191,12 @@ begin
          state<=waiting;
          hw_req<='0';
          wr<='0';
+         -- a reset during an SDRAM access left cache_req high: hostcache served
+         -- it again and waited for it to drop, the next access never got an ack
+         -- (2026-12-16); rom_wr would keep writing the boot BRAM through a reset
+         cache_req<='0';
+         rom_wr<='0';
+         cpu_ack<='0';
       elsif rising_edge(clk) then
 
          cpu_ack<='0';

@@ -167,7 +167,7 @@ CFIDE_GENERICS=""
 I2C_V="$ROOT/rtl/host/i2c_master_mmio.sv $ROOT/rtl/openaars/adv7511/i2c_master.v"
 VB=host_bridge.vhd VR=rv_hostcpu.v VC=cfide.vhd   # Verilator: the current variant
 
-TESTS="t_lanes t_hwoff t_b2b t_spibusy t_irq t_irqctl t_irqapi t_sdc_regs"
+TESTS="t_lanes t_hwoff t_b2b t_spibusy t_irq t_irqctl t_irqapi t_sdc_regs t_rstram"
 MATRIX="2,0 8,0 20,0 2,8 8,8 20,8"
 XW=${EXTRA_WS:-0}
 run="$HERE/run_${RUNTAG:-wt}"

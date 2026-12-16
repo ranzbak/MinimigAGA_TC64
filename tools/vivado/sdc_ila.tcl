@@ -374,7 +374,10 @@ proc sdc_ila_insert {{depth 2048} {adv 0} {mu 2} {strg 1} {mapdir ""}} {
             # bits listed most significant first, as in create_hw_probe's help
             set bl {}
             for {set b $hi} {$b >= $lo} {incr b -1} { lappend bl "probe$port\[$b\]" }
-            puts $fp "create_hw_probe -map {$bl} sdc_$name \$sdc_ila"
+            # -map takes the bits as one plain string; a probe of more than
+            # one bit needs its width in the name (sdc_addr[5:0])
+            set pn [expr {$w == 1 ? "sdc_$name" : "sdc_$name\[[expr {$w - 1}]:0\]"}]
+            puts $fp "create_hw_probe -map {[join $bl { }]} {$pn} \$sdc_ila"
         }
         close $fm
         close $fp

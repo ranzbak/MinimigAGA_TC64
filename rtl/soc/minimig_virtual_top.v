@@ -93,6 +93,7 @@ module minimig_virtual_top #(
 
     // Button inputs
     input         MENU_BUTTON,
+    input         RESET_BUTTON_N,   // the board's reset button, debounced, for the firmware
 
     // LED outputs
     output wire           LED_POWER, // LED green
@@ -1492,6 +1493,7 @@ cfide #(
     .debugTxD(CTRL_TX),
     .debugRxD(CTRL_RX),
     .menu_button(MENU_BUTTON),
+    .reset_button(RESET_BUTTON_N),
     .scandoubler(_15khz),
 
     .audio_ena(aud_ena_host),

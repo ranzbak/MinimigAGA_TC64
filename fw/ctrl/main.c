@@ -68,6 +68,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "adv7511.h"
 #include "stackcheck.h"
 #include "diskstat.h"
+#include "ui.h"
 
 static unsigned long adv_timer = 0;
 static unsigned char adv_first = 1;   // service the ADV7511 once at start-up
@@ -342,6 +343,22 @@ static void stackhw_poll(void)
 #define stackhw_poll() ((void)0)
 #endif
 
+/* The board's reset button: the RTL debounces it and reloads the FPGA
+   itself after a 3 s hold; a shorter press is a Reboot, on its release.
+   shortcut: a press that starts and ends inside one long pass (ColdBoot) is
+   missed, latch it in the RTL if that shows up. */
+static void reset_button_poll(void)
+{
+	static unsigned char held;
+	unsigned char now = !(PLATFORM & (1 << PLATFORM_RESETBUTTON));
+	if (held && !now)
+	{
+		ui_close();
+		ColdBoot();
+	}
+	held = now;
+}
+
 int main(void)
 {
 	int rtc;
@@ -434,6 +451,7 @@ int main(void)
 			HandleRTC();
 
         HandleUI();
+		reset_button_poll();
 		// The HDMI transmitter forgets its configuration when the monitor goes
 		// away: Hot Plug Detect low RESETS registers 0x00-0x93, 0x94-0x97,
 		// 0xAF-0xCC and the whole packet memory (Programming Guide, Table 97).
@@ -479,6 +497,7 @@ int main(void)
 				while (PollDisks(!ErrorFatal))
 					;	// as above: nothing else inside a block
 		        HandleUI();
+				reset_button_poll();
 				stackhw_poll();
             }
 		}

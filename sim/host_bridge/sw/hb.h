@@ -46,8 +46,9 @@
 #define HB_SDC_IRQ_BIT     0x10
 
 /* platformdata with the bench's cfide generics (havespirtc = false) and
-   menu_button = 1: X"000" & "0" & '0' & '1' & '1' */
-#define HB_PLATFORM_VAL  0x0003
+   menu_button = 1, reset_button = 1 (not pressed):
+   X"000" & reset_button & spirtcpresent & '1' & menu_button */
+#define HB_PLATFORM_VAL  0x000B
 /* SPI CS values: sd_cs[0] and sd_cs[1] low (selected) / high */
 #define HB_CS1_ON        0x02
 #define HB_CS1_OFF       0x03

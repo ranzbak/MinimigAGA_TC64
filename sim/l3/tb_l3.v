@@ -207,7 +207,7 @@ module tb_l3 #(
 
   sdram_host_model ram (
     .clk(clk114), .ram_req(ram_req), .ram_ack(ram_ack), .ram_d(ram_d),
-    .addr(hostaddr), .q(hostWR), .sel(hostsel), .wr(host_we)
+    .addr(hostaddr), .q(hostWR), .sel(hostsel), .wr(host_we), .rst_n(cpu_reset_n)
   );
 
   // ------------------------------------------------------------- cfide
@@ -257,7 +257,7 @@ module tb_l3 #(
     .rtc_q(),
     .scl_i(1'b1), .scl_o(), .scl_t(), .sda_i(1'b1), .sda_o(), .sda_t(),
     .i2c_ext_int(1'b0),
-    .pos_data_q(),
+    .pos_data_q(), .pos_rtg_q(), .reset_button(1'b1),
     .osd_rx_seq(osd_rx_seq),
     .ext_wstb(sdc_wstb), .ext_rstb(sdc_rstb), .ext_addr(sdc_addr), .ext_d(sdc_d), .ext_q(sdc_q),
     .clk_28(clk28), .tick_in(tick)
@@ -515,7 +515,7 @@ module tb_l3 #(
     .in_diag(32'h00000000), .in_diag_clr(),
     ._scs(sd_cs[5]), .sdi(sd_do), .sdo(user_sdo), .sck(sck_slv),
     .osd_rx_seq(osd_rx_seq),   // reply sequence -> cfide's HOST_REQ OSD_RDY (as minimig_virtual_top)
-    .key_disable(),
+    .key_disable(), .osd_txt(),
     .memory_config(), .chipset_config(), .floppy_config(userio_floppy_config),
     .scanline(), .dither(), .crt_fx(),
     .ide_config0(userio_ide_config0), .ide_config1(userio_ide_config1),
