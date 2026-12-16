@@ -254,6 +254,7 @@ unsigned char OsdGetCtrl(void)
     static unsigned long delay=0;
     static unsigned long repeat=0;
     static unsigned char repeat2=0;
+    static unsigned char btn_down=0;
     unsigned char c1,c;
 
     // send command and get current ctrl status
@@ -261,14 +262,20 @@ unsigned char OsdGetCtrl(void)
 
     c = OsdNextEvent(c1);
 
-    // add front menu button
-    if (!CheckButton())
+    // the front menu button: one KEY_MENU per press.  A new level must hold
+    // BUTTONDELAY before it counts, the release too, so neither the bounce
+    // nor holding the button toggles the menu again.
+    if (CheckButton() == btn_down)
         delay = GetTimer(BUTTONDELAY);
     else if (CheckTimer(delay))
     {
-        c1 = KEY_MENU;
-        c  = KEY_MENU;
-        delay = GetTimer(-1);
+        btn_down = !btn_down;
+        delay = GetTimer(BUTTONDELAY);
+        if (btn_down)
+        {
+            c1 = KEY_MENU;
+            c  = KEY_MENU;
+        }
     }
 
     // generate repeat "key-pressed" events.  This asks whether a key is HELD,
