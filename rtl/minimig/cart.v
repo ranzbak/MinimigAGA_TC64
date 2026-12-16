@@ -79,6 +79,8 @@ reg           l_int7_req=0;
 reg           l_int7_ack=0;
 reg           l_int7=0;
 reg           active=0;
+reg  [20-1:0] tmo=0;     // clk7 cycles since the freeze, ~150 ms in all
+wire          tmo_end = &tmo;
 wire          sel_custom_mirror;
 wire [16-1:0] nmi_adr_out;
 reg  [16-1:0] custom_mirror_q;
@@ -140,14 +142,26 @@ assign int7_ack = &cpu_address_in && ~_cpu_as;
 
 // level 7 interrupt request logic
 // interrupt request lines are sampled during S4->S5 transition (falling cpu clock edge)
+// The 68040 bridge answers the acknowledge itself (AVEC, rtl/soc/ap68040_minimig.sv),
+// so no int7_ack reaches us there: its read of the NMI vector (ovr) drops int7 too.
+// The timeout lets go if the vector is never read: int7 held masks levels 1-6.
 always @ (posedge clk) begin
   if (clk7_en) begin
     if (cpu_rst)
       int7 <= 1'b0;
     else if (int7_req)
       int7 <= 1'b1;
-    else if (int7_ack)
+    else if (int7_ack || (ovr && cpu_rd) || tmo_end)
       int7 <= 1'b0;
+  end
+end
+
+always @ (posedge clk) begin
+  if (clk7_en) begin
+    if (cpu_rst || int7_req || !(int7 || active))
+      tmo <= 20'd0;
+    else if (!tmo_end)
+      tmo <= tmo + 20'd1;
   end
 end
 
@@ -170,7 +184,8 @@ always @ (posedge clk) begin
   end
 end
 
-// overlay active
+// overlay active: armed by the freeze itself, as there is no acknowledge cycle
+// to arm it on the 68040; only the NMI vector read at VBR+$7C is answered.
 always @ (posedge clk) begin
   if (clk7_en) begin
     if (cpu_rst)
@@ -178,12 +193,12 @@ always @ (posedge clk) begin
         active <= #1 1'b0;
         stealth <= #1 1'b0;
       end
-    else if (/*aron &&*/ l_int7 && l_int7_ack && cpu_rd)
+    else if (/*aron &&*/ int7_req || (l_int7 && l_int7_ack && cpu_rd))
       begin
         active <= #1 1'b1;
         stealth <= #1 1'b1;
       end
-    else if (sel_cart && cpu_rd)
+    else if ((sel_cart && cpu_rd) || tmo_end)
       active <= #1 1'b0;
   end
 end

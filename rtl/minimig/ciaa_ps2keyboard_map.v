@@ -52,10 +52,22 @@ reg   upstroke;       //upstroke key status
 reg   extended;       //extended key status     
 wire  disable_amiga_key;
 
+//Pause is the only key with an E1 prefix: E1 14 77 E1 F0 14 F0 77, and no
+//release.  Its bytes would read as Ctrl and Num Lock (the keypad joystick
+//switch), so the seven after the E1 are dropped.
+reg   [2:0] e1_skip = 3'd0;
+always @(posedge clk)
+  if (clk7_en) begin
+    if (reset)
+      e1_skip <= 3'd0;
+    else if (enable)
+      e1_skip <= e1_skip != 3'd0 ? e1_skip - 3'd1 : ps2key == 8'hE1 ? 3'd7 : 3'd0;
+  end
+
 //generate delayed enable signal (needed because of blockram pipelining)
 always @(posedge clk)
   if (clk7_en) begin
-    enable2 <= enable;
+    enable2 <= enable && e1_skip == 3'd0;
   end
 
 //latch special ps2 keycodes
