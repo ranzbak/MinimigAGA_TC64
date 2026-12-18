@@ -735,7 +735,10 @@ minimig_virtual_top
   .SDA_I(sda_i),
   .SDA_O(sda_o),
   .SDA_T(sda_t),
-  .I2C_INT(dv_int),     // the host CPU services the ADV7511 when it raises INT
+  // The ADV7511's INT is active low (open drain): inverted so the host sees
+  // 1 = wants servicing.  Uninverted, the idle pin read as a request that
+  // no flag explained (serial trace 2026-12-18).
+  .I2C_INT(~dv_int),    // the host CPU services the ADV7511 when it raises INT
   .RTC_CS(),
   .VPOS_DATA(vpos_data),
   .VPOS_RTG_DATA(w_vpos_rtg),

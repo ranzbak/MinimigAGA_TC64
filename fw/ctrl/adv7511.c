@@ -1,13 +1,21 @@
+#include <stdio.h>
 #include "adv7511.h"
 #include "hardware.h"
 #include "i2c.h"
+#include "cec.h"
 
 // Setup registers for the ADV7511, to output MDMI
 unsigned char adv7511_init_main_vals[] = {
     // Power cycle
     0x41, 0x40, //  7 Power Down
     0x41, 0x10, //  7 Power Up
-    0xD6, 0x10, //  Force HPD high (Power on), TMDS soft turn on
+    0xD6, 0xD0, //  [7:6]=11: ignore the HPD pin (internal HPD always high), [4] TMDS soft turn on.
+                //  Was 0x10 (HPD from the pin): a sink that pulses HPD as it wakes or as its
+                //  input is selected resets the part and switches TMDS off, and the sink sees
+                //  no signal (the suspicion for a Samsung UE32ES6140W, 2026-12-17; it still
+                //  shows none, the cause is elsewhere).  Linux's adv7511 driver sets
+                //  HPD_SRC_NONE at power-on for the same reason.  0xD6 is outside the ranges an
+                //  HPD low resets (Table 97), so the part now keeps its configuration.
     // Setup mandatory registers
     0x98, 0x03, // ADI required Write
     0x99, 0x02, // ADI required Write
@@ -26,9 +34,9 @@ unsigned char adv7511_init_main_vals[] = {
     0x17, 0x02, // 12 bit, style 1, falling edge, 16:9
     0x18, 0x00, // CSC disabled
     0x55, 0x00, // 0 default
-    0x56, 0x18, // 16:9, active same as aspect ratio
+    0x56, 0x28, // AVI picture aspect 16:9 ([5:4] = 10; 0x18 said 4:3), active format = picture
     // Set output mode
-    0xAF, 0x04, // 04 for DVI, 06 for HDMI
+    0xAF, 0x06, // HDMI mode (04 = DVI): AVI InfoFrame and audio packets go out
     0x40, 0x80, // GC and SPD Package Enable
     0x4A, 0x80, // Auto Checksum Enable
     // Tell the display the resolution
@@ -36,7 +44,8 @@ unsigned char adv7511_init_main_vals[] = {
     0xD1, 0xFF, // Nbr of times to search for good phase
     0xDE, 0x9C, // ADI required write
     0xE4, 0x9C, // ADI required write
-    0x94, 0xC0, // Enable HDP interrupt
+    0x94, 0xC4, // Enable HPD, Monitor Sense and EDID ready (cec.c: the physical address) interrupts
+    0x95, 0x3F, // Enable the CEC interrupts: Tx ready / arbitration lost / retry timeout, Rx buffers 1-3
     // Writing a 1 CLEARS an interrupt flag (Programming Guide 4.11); 0x00
     // cleared nothing and left the interrupt pin stuck active.  0xC0 clears
     // both HPD (bit 7) and Monitor Sense (bit 6).
@@ -135,10 +144,11 @@ void adv_send_config(unsigned char i2c_addr, char *cfg_buf)
 //   0x42[6] HPD state, 0x42[5] Monitor Sense state   (read only)
 //   0x96[7] HPD interrupt, 0x96[6] Monitor Sense interrupt -- WRITE 1 TO CLEAR
 //
-// Call it a few times a second from the main loop.  It re-initialises only on
-// a low->high transition of HPD, so a monitor that is simply absent costs one
-// I2C read per call and nothing else.
-static unsigned char adv_hpd_was = 0;
+// main.c calls it when INT is asserted (at most every 250 ms).  It initialises at
+// the first answer and re-initialises whenever the part has been reset (see
+// the test below).  HPD no longer gates it: the init table ignores the HPD
+// pin (0xD6), so the output stays on whatever the sink does with HPD.
+static unsigned char adv_hpd_was = 0;   // the part answered and was configured
 static unsigned char adv_noanswer = 0;   // consecutive failed status reads
 
 unsigned char adv7511_status(void)
@@ -158,22 +168,71 @@ unsigned char adv7511_int_flags(void)
 // symptom is identical.
 unsigned char adv_last_status = 0;
 
-// The last four status bytes that DIFFERED from the one before, newest in the
-// low byte.  A plain "last value" readout cannot answer the question that
+// The last eight status bytes that DIFFERED from the one before, newest in the
+// low byte (the OSD HDMI line shows them oldest first).  A plain "last value" readout cannot answer the question that
 // matters, because the reading wanted is the one taken while the display is
 // off -- and the OSD cannot be read with the display off.  Keeping the changes
 // means the sequence can be read afterwards, with the display back on.
-unsigned long adv_status_hist = 0;
+unsigned long long adv_status_hist = 0;
+unsigned char adv_poll_flags = 0;
+
+unsigned char adv_snap[5];
+unsigned char adv_snapped = 0;
+
+void adv7511_snapshot(void)
+{
+    static const unsigned char reg[5] = { 0x41, 0x42, 0x94, 0x96, 0xD6 };
+    int i;
+    for (i = 0; i < 5; i++)
+        adv_snap[i] = i2c_read_reg(ADV_CTRL_ADDR, reg[i]);
+    adv_snapped = 1;
+#ifdef ADV_TRACE
+    // the whole main map
+    printf("%s", "ADV dump\n");
+    for (i = 0; i < 256; i++)
+    {
+        if ((i & 15) == 0)
+            printf("%02X.", i);
+        printf(" %02X", i2c_read_reg(ADV_CTRL_ADDR, (unsigned char)i));
+        if ((i & 15) == 15)
+            printf("%s", "\n");
+    }
+#endif
+}
 
 int adv7511_poll(void)
 {
+    // Clear every interrupt flag FIRST, then read the state: an HPD change
+    // after this point raises INT again and gets its own service.  Clearing
+    // last (as before) could swallow a change that came in meanwhile, and
+    // with it the only INT edge this service is triggered by.
+    // Clear EVERY flag, not just HPD/Monitor Sense: the main loop services
+    // the part only on a rising INT edge, and a flag left set (EDID ready,
+    // ...) holds INT high so no edge ever comes again.
+    // 0x96 and 0x97 are both write-1-to-clear.  Since CEC (2026-12-18) the
+    // flags are read first and exactly those cleared: cec.c acts on them
+    // (EDID ready, CEC Tx done, Rx buffers).  A flag set after the read is
+    // left for the next service, as before.
+    unsigned char f96 = i2c_read_reg(ADV_CTRL_ADDR, 0x96);
+    unsigned char f97 = i2c_read_reg(ADV_CTRL_ADDR, 0x97);
+    i2c_set_address(ADV_CTRL_ADDR);
+    i2c_write(0x96);
+    i2c_write(f96);
+    i2c_write(f97);
+    i2c_stop();
+    i2c_wait_not_busy();
+    adv_poll_flags = (unsigned char)((f96 & 0xC4) | (f97 & 0x3F));
+
     unsigned char st  = adv7511_status();
 
     if (st != adv_last_status)
         adv_status_hist = (adv_status_hist << 8) | st;
     adv_last_status = st;
-    unsigned char hpd;
     int reinit = 0;
+    ADV_TR("%s", "ADV");    // flags 96 97, status 42, then 41
+    ADV_TR(" %02X", f96);
+    ADV_TR(" %02X", f97);
+    ADV_TR(" %02X", st);
 
     // 0xff is i2c_read_reg's "no answer": the device did not respond, or the
     // bus is held by the RTL's own master on the same pins.  Do nothing --
@@ -203,31 +262,28 @@ int adv7511_poll(void)
             adv_noanswer = 0;
             i2c_bus_recover();
         }
+        ADV_TR("%s", " noanswer\n");
         return 0;
     }
     adv_noanswer = 0;
 
-    hpd = (st & 0x40) ? 1 : 0;
-
-    if (hpd && !adv_hpd_was)
+    // Re-initialise when the part has lost its configuration: 0x41[6] = 1
+    // (power down, its reset value; we write it 0 at init).  With the HPD pin
+    // ignored (0xD6) an HPD low no longer resets it, but a reset by the pin
+    // source before our first init, or a power glitch, still does.  Not gated
+    // on HPD: a TV that holds HPD low until it sees TMDS would never get any.
+    // !adv_hpd_was gives the first service's init at start-up.
+    unsigned char r41 = adv_hpd_was ? i2c_read_reg(ADV_CTRL_ADDR, 0x41) : 0x40;
+    ADV_TR(" %02X", r41);
+    ADV_TR("%s", "\n");
+    if (r41 & 0x40)
     {
-        // the sink is back: configure the part again
         adv7511_init();
         reinit = 1;
     }
-    adv_hpd_was = hpd;
-
-    // clear both interrupt flags so the pin re-arms (writing 1 clears)
-    i2c_set_address(ADV_CTRL_ADDR);
-    // Clear EVERY interrupt flag, not just HPD/Monitor Sense: the main loop
-    // services the part only while INT is high, and a flag left set (EDID
-    // ready, ...) would hold INT high and turn that back into a 4 Hz poll.
-    // 0x96 and 0x97 are both write-1-to-clear.
-    i2c_write(0x96);
-    i2c_write(0xFF);
-    i2c_write(0xFF);
-    i2c_stop();
-    i2c_wait_not_busy();
+    else
+        cec_service(f96, f97);
+    adv_hpd_was = 1;
 
     return reinit;
 }
@@ -254,8 +310,14 @@ unsigned char adv7511_read_clkdelay(void)
     return i2c_read_reg(ADV_CTRL_ADDR, 0xBA);
 }
 
+unsigned char adv7511_read_vic(void)
+{
+    return i2c_read_reg(ADV_CTRL_ADDR, 0x3E) >> 2;
+}
+
 void adv7511_init(void)
 {
+    ADV_TR("%s", "ADV init\n");
     i2c_set_divider(0x0020);
 
     // Configure Main registers
@@ -264,6 +326,8 @@ void adv7511_init(void)
     adv_write_clkdelay();
     // Configure Packet memory
     adv_send_config(ADV_PACKET_ADDR, (char *)adv7511_init_packet_vals);
+    // CEC: the engine on, the address allocation (re)started
+    cec_init();
 
     // Done
     return;

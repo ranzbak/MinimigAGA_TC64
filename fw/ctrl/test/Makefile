@@ -66,6 +66,9 @@ $(eval $(call TEST,openhf_test,,-Wno-unused-function,))
 $(eval $(call TEST,lib_test,$$(SRC)/rvlibc.c,,))
 $(eval $(call TEST,hwmap_test,,,))
 $(eval $(call TEST,swap_test,$$(SRC)/swap.c,,))
+$(eval $(call TEST,adv7511_test,$$(SRC)/adv7511.c $$(SRC)/cec.c,,))
+# cec_test: cec.c (HDMI CEC) on a model of the CEC map and EDID memory
+$(eval $(call TEST,cec_test,$$(SRC)/cec.c,,))
 # spireply_test: SPI_reply() (hardware.c) waits for HOST_REQ's OSD_RDY, at
 # most 2 TIMER counts (Phase 4 Task 11), on the mock's HOST_REQ
 $(eval $(call TEST,spireply_test,$$(TD)/mock_hw.c $$(TD)/mock_sdc.c $$(SRC)/hardware.c,,))
@@ -108,10 +111,12 @@ $(B)/migrate_test $(B)/migrate_test_32: $(B)/osdcfg.inc
 # Task 9) with the real arch/irq.c on the mock's interrupt controller, the
 # mock's model of rtl/host/sdcard_spi.v (registers, FIFOs, shifter, Gayle
 # ops) and of sd_spi_model.v's card; the interrupt set-up IrqSetupSources()
-# is cut out of main.c (main.c holds main())
+# is cut out of main.c (main.c holds main()), with the ADV7511 INT handler
+# and its flag in front of it
 $(B)/irqsetup.inc: $(SRC)/main.c
 	@mkdir -p $(@D)
-	sed -n '/^void IrqSetupSources(void)/,/^}/p' $(SRC)/main.c > $@
+	awk '/^static volatile unsigned char adv_irq/ { p = 1 } p { print } p && /^void IrqSetupSources/ { q = 1 } q && /^}/ { exit }' $(SRC)/main.c > $@
+	grep -q '^static void adv7511_inthandler' $@
 	grep -q '^void IrqSetupSources' $@
 $(eval $(call TEST,sdc_test,$$(TD)/mock_hw.c $$(TD)/mock_sdc.c $$(SRC)/hardware.c $$(SRC)/sdc.c $$(SRC)/arch/irq.c,,))
 $(B)/sdc_test $(B)/sdc_test_32: $(B)/irqsetup.inc
@@ -417,7 +422,7 @@ check_io: $(SRC)/check_io.awk $(TD)/check_io.sh $(wildcard $(TD)/check_io/*)
 .PHONY: check_io
 
 run: fmt check_io cardpath run-mock_selftest run-cue_test run-cdaudio_test run-atapi_test run-cdrom_test \
-     run-openhf_test run-lib_test run-hwmap_test run-spireply_test run-diskstat_test run-swap_test run-fat_test run-mmc_test \
+     run-openhf_test run-lib_test run-hwmap_test run-spireply_test run-diskstat_test run-swap_test run-adv7511_test run-cec_test run-fat_test run-mmc_test \
      run-config_test run-hdd_test run-cdpath_test run-fdd_test run-drivesounds_test run-boot_test run-sdc_test run-sdproto_test run-rom_test run-osd2_test run-ui_test run-coldboot_test run-migrate_test
 
 clean:

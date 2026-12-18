@@ -202,6 +202,15 @@ unsigned char adv_int_now;
 static unsigned char adv_chip = 0xff;   /* what 0xBA reads: ff = no answer */
 void adv7511_set_clkdelay(unsigned char step) { adv_clkdelay = step; adv_chip = (unsigned char)(step << 5); logc("clkdelay(%d)", step); }
 unsigned char adv7511_read_clkdelay(void) { return adv_chip; }
+unsigned char adv7511_read_vic(void) { return 19; }
+unsigned long long adv_status_hist = 0x80e0a080e0ULL;   /* 5 changes: shown 00000080e0a080e0 */
+unsigned char adv_snap[5] = { 0x50, 0xc0, 0x00, 0x80, 0xd0 };
+unsigned char adv_snapped;
+unsigned char cec_la = 4;
+unsigned short cec_pa = 0x2000;
+unsigned char cec_rx_n = 3, cec_tx_n = 2, cec_tx_fail, cec_last_op = 0x8c;
+int adv_snapshots;
+void adv7511_snapshot(void) { adv_snapshots++; adv_snapped = 1; }
 /* osd.c ConfigVideoPos: both pairs as they are (the RTG gate is osd.c's:
    migrate_test runs the real one) */
 void ConfigVideoPos(void)
@@ -865,8 +874,10 @@ static void test_pages(void)
 	check("About: the logo row 1, col 18 = logo glyph 0", osd2_chr[1][18], ui_fx_code(osd_logo_map[0][0]));
 	check_str("About: the title on the bar", cells(4, 29, 5), "About");
 	check_str("About: the credits", cells(6, 19, 26), "Minimig AGA by Rok Krajnc,");
-	check_str("About: the cut credits back (TG68K)", cells(10, 15, 33), "TG68K softcore by Tobias Gubener.");
-	check_str("About: the cut credits back (logo)", cells(13, 8, 48), "Minimig logo based on a design by Loriano Pagni.");
+	check_str("About: the OpenAARS line", cells(8, 1, 61), "OpenAARS port, 68040, HDMI, CD-ROM and new OSD by Paul Honig.");
+	check("About: its name yellow", osd2_atr[8][52], OSD2_ATTR(OSD2_C_YELLOW, OSD2_C_BLACK));
+	check_str("About: the cut credits back (TG68K)", cells(11, 15, 33), "TG68K softcore by Tobias Gubener.");
+	check_str("About: the cut credits back (logo)", cells(14, 8, 48), "Minimig logo based on a design by Loriano Pagni.");
 	check_str("About: the licence", cells(16, 13, 37), "GNU General Public License version 3.");
 	check_str("About: the versions", cells(17, 11, 42), "Core 2026-10-27   Firmware 2026-10-28-12-0");
 	check("About: a name yellow", osd2_atr[6][34], OSD2_ATTR(OSD2_C_YELLOW, OSD2_C_BLACK));
@@ -1970,7 +1981,8 @@ int main(int argc, char **argv)
 	layer_version(1);
 	/* the HDMI clock delay: the readback in the help field */
 	check("HDMI clock delay", go("HDMI clock delay"), 10);
-	check_str("HDMI: the readback (ff: no answer)", cells(19, 1, 42), "Chip 0xBA: ff  set: 80  INT 0  serviced 12");
+	check_str("HDMI: the CEC line", cells(18, 1, 53), "Sampling point. CEC la 4 pa 2.0.0.0 rx 3 tx 2/0 op 8c");
+	check_str("HDMI: the readback (ff: no answer)", cells(19, 1, 62), "BA ff/80 INT 0 srv 12 VIC 19 st 00000080e0a080e0 kp ----------");
 	calls_clear();
 	key(KEY_RIGHT);
 	key(KEY_RIGHT);
@@ -1981,10 +1993,18 @@ int main(int argc, char **argv)
 	key(KEY_ENTER);
 	key(KEY_UP);
 	key(KEY_DOWN);
-	check_str("HDMI: the readback after the change", cells(19, 1, 23), "Chip 0xBA: a0  set: a0 ");
+	check_str("HDMI: the readback after the change", cells(19, 1, 9), "BA a0/a0 ");
 	adv_services = 13;
 	wait_counts(UI_T(1000) + 1);
-	check_str("HDMI: the readback live, every second", cells(19, 32, 11), "serviced 13");
+	check_str("HDMI: the readback live, every second", cells(19, 16, 6), "srv 13");
+	check_str("HDMI: the detected VIC", cells(19, 23, 6), "VIC 19");
+	check_str("HDMI: the status history, oldest first", cells(19, 33, 16), "00000080e0a080e0");
+	key(KEY_LSHIFT);
+	key(KEY_KPDOT);
+	key(KEY_LSHIFT | KEY_UPSTROKE);
+	check("HDMI: LShift + '.' takes the snapshot", adv_snapshots, 1);
+	wait_counts(UI_T(1000) + 1);
+	check_str("HDMI: the LShift + '.' snapshot", cells(19, 50, 13), "kp 50c00080d0");
 	key(KEY_RIGHT);
 	for (i = 0; i < 5; i++)
 		key(KEY_RIGHT);

@@ -89,8 +89,25 @@ static void t_irq(void)
 	mock_reset();
 	SetIntHandler(NULL);
 	IrqSetupSources();
-	check("irq: MASK = vblank + Akiko", mock_irq_mask(), 0x05);
+	check("irq: MASK = vblank + Akiko + ADV7511", mock_irq_mask(), 0x0D);
 	check("irq: both EDGE", mock_irq_mode() & 0x05, 0);
+	check("irq: ADV7511 LEVEL", mock_irq_mode() & 0x08, 0x08);
+	mock_irq_level(IRQ_ADV7511, 1);
+	check("irq: ADV7511 INT up -> the main loop's flag", adv_irq, 1);
+	check("irq: ADV7511 masked itself off (the pin is still up)", mock_irq_mask() & 0x08, 0);
+	check("irq: vblank + Akiko still on", mock_irq_mask(), 0x05);
+	mock_irq_level(IRQ_ADV7511, 0);
+	adv_irq = 0;
+	IrqEnable(IRQ_ADV7511);
+	check("irq: ADV7511 unmasked with the pin down: nothing", adv_irq, 0);
+	mock_irq_level(IRQ_ADV7511, 1);
+	check("irq: a new INT after the unmask is seen", adv_irq, 1);
+	adv_irq = 0;
+	IrqEnable(IRQ_ADV7511);   /* the service is done, the pin still (again) up */
+	check("irq: INT up again by the unmask: taken at once (the 2026-12-18 hole)", adv_irq, 1);
+	mock_irq_level(IRQ_ADV7511, 0);
+	adv_irq = 0;
+	IrqEnable(IRQ_ADV7511);
 	check("irq: legacy INTERRUPT register off", mock_interrupt_reg(), 0);
 	mock_irq_pulse(IRQ_VBLANK);
 	check("irq: vblank -> c64keys_inthandler", n_vbl, 1);

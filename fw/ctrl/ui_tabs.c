@@ -454,7 +454,9 @@ static char hdmi_help[128];
 static const char *clkdelay_help(unsigned char arg)
 {
 	(void)arg;
-	strcpy(hdmi_help, "The HDMI chip's sampling point (sparkles: too near an edge).\n");
+	strcpy(hdmi_help, "Sampling point. ");
+	strcat(hdmi_help, mm_text_cec());
+	strcat(hdmi_help, "\n");
 	strcat(hdmi_help, mm_text_hdmi_readback());
 	return hdmi_help;
 }

@@ -151,9 +151,14 @@ const char *mm_text_hdf_file(unsigned char slot);
 const char *mm_text_pos(unsigned char vertical, unsigned char rtg);
 const char *mm_text_clkdelay(unsigned char arg);   /* "+0.4 ns" */
 const char *mm_text_cpu(unsigned char arg);        /* with a fixed 68040: "68040/FPU/MMU" */
-/* the HDMI page's readback: "Chip 0xBA: 80  set: 80  INT 0  serviced 12"
-   (0xBA as the chip holds it, ff = no answer; as written) */
+/* the HDMI page's readback:
+   "BA 80/80 INT 0 srv 12 VIC 19 st 000000000080e080 kp 1060c0000d0"
+   (0xBA as the chip holds it, ff = no answer / as written; services; the
+   detected CEA VIC; the last 8 changes of status 0x42, oldest first;
+   0x41 0x42 0x94 0x96 0xD6 at the last LShift + keypad '.', "--" before) */
 const char *mm_text_hdmi_readback(void);
+/* the HDMI page's CEC line: "CEC la 4 pa 2.0.0.0 rx 3 tx 2/0 op 8c" (cec.h) */
+const char *mm_text_cec(void);
 /* the volume bar of the shortcut's message: "vol 23 ################" */
 const char *mm_text_volume_msg(void);
 

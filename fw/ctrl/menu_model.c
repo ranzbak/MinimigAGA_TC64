@@ -16,6 +16,7 @@
 #include "cdrom.h"
 #include "drivesounds.h"
 #include "adv7511.h"
+#include "cec.h"
 #include "menu.h"
 #include "menu_model.h"
 #include "hdd.h"
@@ -451,7 +452,7 @@ void mm_step_clkdelay(int dir)
 /* value texts                                                    */
 /******************************************************************/
 
-static char buf[64];          // the longest: mm_text_hdmi_readback, 50
+static char buf[64];          // the longest: mm_text_hdmi_readback, 62
 
 char *mm_utoa(char *p, unsigned v)
 {
@@ -579,14 +580,58 @@ const char *mm_text_hdmi_readback(void)
     extern unsigned long adv_services;   // main.c
     extern unsigned char adv_int_now;
     char *p = buf;
-    memcpy(p, "Chip 0xBA: ", 11);
-    p = hex2(p + 11, adv7511_read_clkdelay());
-    memcpy(p, "  set: ", 7);
-    p = hex2(p + 7, (unsigned char)(adv_clkdelay << 5));
-    memcpy(p, "  INT ", 6);
-    p = mm_utoa(p + 6, adv_int_now);
-    memcpy(p, "  serviced ", 11);
-    p = mm_utoa(p + 11, (unsigned)adv_services);
+    int i;
+    memcpy(p, "BA ", 3);
+    p = hex2(p + 3, adv7511_read_clkdelay());
+    *p++ = '/';
+    p = hex2(p, (unsigned char)(adv_clkdelay << 5));
+    memcpy(p, " INT ", 5);
+    p = mm_utoa(p + 5, adv_int_now);
+    memcpy(p, " srv ", 5);
+    p = mm_utoa(p + 5, (unsigned)adv_services);
+    memcpy(p, " VIC ", 5);
+    p = mm_utoa(p + 5, adv7511_read_vic());
+    // the 0x42 status changes, oldest first (adv7511.h), read after a hot-plug test
+    memcpy(p, " st ", 4);
+    p += 4;
+    for (i = 7; i >= 0; i--)
+        p = hex2(p, (unsigned char)(adv_status_hist >> (8 * i)));
+    // 0x41 0x42 0x94 0x96 0xD6 as the last LShift + keypad '.' found them
+    memcpy(p, " kp ", 4);
+    p += 4;
+    for (i = 0; i < 5; i++)
+        if (adv_snapped)
+            p = hex2(p, adv_snap[i]);
+        else
+            *p++ = '-', *p++ = '-';
+    *p = 0;
+    return buf;
+}
+
+/* "CEC la 4 pa 2.0.0.0 rx 3 tx 2/0 op 8c": cec.h's state; la 15 = no
+   address (yet), pa -.-.-.- = no HDMI VSDB in the EDID (yet) */
+const char *mm_text_cec(void)
+{
+    static const char hex[] = "0123456789abcdef";
+    char *p = buf;
+    int i;
+    memcpy(p, "CEC la ", 7);
+    p = mm_utoa(p + 7, cec_la);
+    memcpy(p, " pa ", 4);
+    p += 4;
+    for (i = 3; i >= 0; i--) {
+        *p++ = cec_pa == 0xFFFF ? '-' : hex[(cec_pa >> (4 * i)) & 15];
+        if (i)
+            *p++ = '.';
+    }
+    memcpy(p, " rx ", 4);
+    p = mm_utoa(p + 4, cec_rx_n);
+    memcpy(p, " tx ", 4);
+    p = mm_utoa(p + 4, cec_tx_n);
+    *p++ = '/';
+    p = mm_utoa(p, cec_tx_fail);
+    memcpy(p, " op ", 4);
+    p = hex2(p + 4, cec_last_op);
     *p = 0;
     return buf;
 }

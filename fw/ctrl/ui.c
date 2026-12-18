@@ -1476,6 +1476,7 @@ void ui_key(unsigned char c)
 			ui_toast("Refreshing ADV7511 config");
 			/* free the bus first: a slave stuck mid-byte would swallow the init */
 			i2c_bus_recover();
+			adv7511_snapshot();   /* the state it found, for the OSD HDMI line */
 			adv7511_init();
 		}
 		return;

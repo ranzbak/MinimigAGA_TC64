@@ -100,7 +100,13 @@ const char fw_version[] = "";
 unsigned char adv_clkdelay = 4;
 unsigned long adv_services;
 unsigned char adv_int_now;
-unsigned long adv_status_hist;
+unsigned long long adv_status_hist;
+unsigned char adv_snap[5];
+unsigned char adv_snapped;
+unsigned char cec_la;
+unsigned short cec_pa;
+unsigned char cec_rx_n, cec_tx_n, cec_tx_fail, cec_last_op;
+void adv7511_snapshot(void) {}
 unsigned char osd_keyq_lost;
 DIRENTRY DirEntry[MAXDIRENTRIES];
 char DirEntryLFN[MAXDIRENTRIES][261];
@@ -179,6 +185,7 @@ void drivesounds_enable(int type) { logc("ds_enable(%d)", type); }
 void drivesounds_disable(int type) { logc("ds_disable(%d)", type); }
 void adv7511_set_clkdelay(unsigned char step) { adv_clkdelay = step; logc("clkdelay(%d)", step); }
 unsigned char adv7511_read_clkdelay(void) { return (unsigned char)(adv_clkdelay << 5); }
+unsigned char adv7511_read_vic(void) { return 19; }
 void i2c_bus_recover(void) { logc("i2c_bus_recover"); }
 void adv7511_init(void) { logc("adv7511_init"); }
 int ColdBoot(void) { logc("ColdBoot"); return 1; }

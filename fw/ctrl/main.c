@@ -71,8 +71,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "ui.h"
 
 static unsigned long adv_timer = 0;
+#define ADV_PERIOD 43   // TIMER counts (5.805 ms, cfide's 44.1 kHz / 256): 250 ms
 static unsigned char adv_first = 1;   // service the ADV7511 once at start-up
-static unsigned char adv_int_was = 0; // INT level at the last check (edge detect)
+static unsigned char adv_stuck = 0;   // services in a row that left INT up
 unsigned long adv_services = 0;       // OSD HDMI page: how often the part was serviced
 unsigned char adv_int_now = 0;        // OSD HDMI page: INT level at the last check
 
@@ -195,12 +196,25 @@ int PollDisks(int fpga)
 // EDGE (the reset mode).  The SD peripheral's bit is sdc_init()'s.  This
 // replaces the legacy INTERRUPT register, whose one handler ran both on
 // every event (vblank, Akiko and each I2C transfer event).
+// The ADV7511's INT pin -> adv7511_inthandler, LEVEL: it only notes the
+// event and masks itself off; the main loop does the I2C (the bus is the main
+// loop's) and unmasks it again, so a flag raised meanwhile fires once more.
+static volatile unsigned char adv_irq = 0;   // the INT handler saw the pin up
+static void adv7511_inthandler(void)
+{
+	adv_irq = 1;
+	IrqDisable(IRQ_ADV7511);
+}
+
 void IrqSetupSources(void)
 {
 	IrqSetHandler(IRQ_VBLANK, c64keys_inthandler);
 	IrqSetHandler(IRQ_AKIKO, akiko_inthandler);
+	IrqSetHandler(IRQ_ADV7511, adv7511_inthandler);
+	IrqSetMode(IRQ_ADV7511, 1);
 	IrqEnable(IRQ_VBLANK);
 	IrqEnable(IRQ_AKIKO);
+	IrqEnable(IRQ_ADV7511);
 }
 
 
@@ -400,7 +414,7 @@ int main(void)
 	if(!ColdBoot())
 		BootPrintEx("ROM loading failed");
 
-    adv_timer = GetTimer(250);
+    adv_timer = GetTimer(ADV_PERIOD);
 	unsigned char debug_was = 0;
 	// disk statistics (diskstat.h): the first report period starts here
 	diskstat_period_start();
@@ -463,29 +477,36 @@ int main(void)
 		// manual re-init down with it: a read command needs its STOP to ride
 		// on the command itself, and every wait here is now bounded.
 		// INTERRUPT-DRIVEN, not polled (Paul, 2026-09-27): the part raises INT
-		// on a hot-plug or monitor-sense change (the enables 0x94[7:6] survive
-		// the HPD reset), the FPGA shows the pin in the I2C status register,
-		// and only then does the firmware talk I2C to it -- read the status,
-		// re-initialise on HPD high, clear the flags (which drops INT).  At
-		// most every 250 ms while INT stays up; once at start-up.
-		// On a RISING edge of INT only (2026-09-27): serviced on the level, a
-		// pin that stays high -- the wrong polarity, or a flag that will not
-		// clear -- had the firmware servicing the part every 250 ms, and the Amiga
-		// crashed a few seconds after Workbench (no SD icon, disk block
-		// errors: the firmware also serves the disks).  Edge-triggered, a stuck pin
-		// costs one service.
+		// on a hot-plug or monitor-sense change, and only then does the
+		// firmware talk I2C to it -- clear the flags (which drops INT), read
+		// the status, re-initialise if the part was reset.  Once at start-up.
+		// Since 2026-12-18 through cfide's interrupt controller (IRQ_ADV7511,
+		// LEVEL; adv7511_inthandler), with the active-low pin inverted in the
+		// top (minimig_openaars_top.v).  Until then the 832-era main loop
+		// sampled the pin uninverted every 250 TIMER counts (1.45 s, not the
+		// 250 ms it was meant as) and serviced a rising edge only, i.e. the
+		// moment a service had cleared the flags.  The LEVEL bit cannot miss
+		// a request.  At most one service per ADV_PERIOD (250 ms).  8 services
+		// in a row that find no enabled flag set (INT up for no reason) leave
+		// it masked: a part serviced every 250 ms for good once went with
+		// Amiga crashes (2026-09-27, then with the RTL's own master also on
+		// the bus).
 		if (CheckTimer(adv_timer))
 		{
-			unsigned char lvl = adv7511_int_active() ? 1 : 0;
-			adv_timer = GetTimer(250);
-			adv_int_now = lvl;
-			if (adv_first || (lvl && !adv_int_was))
+			adv_timer = GetTimer(ADV_PERIOD);
+			adv_int_now = adv7511_int_active() ? 1 : 0;
+			if (adv_first || adv_irq)
 			{
 				adv_first = 0;
+				adv_irq = 0;
 				adv_services++;
 				adv7511_poll();
+				adv_stuck = adv_poll_flags ? 0 : adv_stuck + 1;   // up, yet no flag set
+				if (adv_stuck < 8)
+					IrqEnable(IRQ_ADV7511);   // a flag raised since the clear fires at once
+				else
+					ADV_TR("%s", "ADV masked\n");
 			}
-			adv_int_was = lvl;
 		}
 		if(ErrorMask)
 		{

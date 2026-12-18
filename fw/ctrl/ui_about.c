@@ -9,8 +9,7 @@
  *   row  3      stars
  *   row  4      the copper bar, "About" on it
  *   row  5      stars
- *   rows 6-13   the credits, centred, the names yellow
- *   row  14     stars
+ *   rows 6-14   the credits, centred, the names yellow
  *   rows 15-16  the licence
  *   row  17     the core's and the firmware's version
  *   rows 18-19  the help field (ui.c)
@@ -101,6 +100,7 @@ static char ver[64];
 static const char *const credits[] = {
 	"Minimig AGA by \1Rok Krajnc\1,",
 	"ported to Turbo Chameleon 64 by \1Alastair M. Robinson\1.",
+	"OpenAARS port, 68040, HDMI, CD-ROM and new OSD by \1Paul Honig\1.",
 	"Original Minimig by \1Dennis van Weeren\1",
 	"with chipset improvements by \1Jakub Bednarski\1 and \1Sascha Boing\1.",
 	"TG68K softcore by \1Tobias Gubener\1.",
