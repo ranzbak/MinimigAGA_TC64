@@ -1,22 +1,22 @@
-# tb_crt_frame +ntsc +cfg=a7d (re-based 2026-10-28: RTL hdmi-cleanup 426798f1 at a41, i.e. without the Lores/Hires Filter bits 5:2, reserved since)
+# tb_crt_frame +ntsc +cfg=a7d (RTL 3987b84, the HDMI path before the scaler work)
 path 50 60 0 0
 path 60 50 0 0
 path 50 60 0 0
-pic 2 f1795db347edb9f8 921600
-pic 3 20b2e98be5ca2a86 921600
-pic 4 3667406db837f4df 921600
-pic 5 fd597df00b93d91b 921600
-pic 6 9ced5fa4614def3e 921600
-hd 2 755 1
-hd 3 755 1
-hd 4 755 1
-hd 5 755 1
-hd 6 755 1
-sig 2 1d2763576f6d413b 2491584
-sig 3 ba2f7dc5a599e677 2491584
-sig 4 daa9b45a7c800e99 2491584
-sig 5 598af77fa5f22de7 2491586
-fsig 2 d5e4566cde7a5913 2491585
-fsig 3 a4147880bd075787 2491584
-fsig 4 86fd573d3f7b2499 2491584
-fsig 5 35a8eddad673ee3f 2491585
+pic 2 0734c0831c062b66 921600
+pic 3 44429f315de15412 921600
+pic 4 93c120289e43ac1e 921600
+pic 5 af71a531d4bd4c8b 921600
+pic 6 af71a531d4bd4c8b 921600
+hd 2 756 1
+hd 3 756 1
+hd 4 756 1
+hd 5 756 1
+hd 6 756 1
+sig 2 e66d35a369750a99 2493806
+sig 3 d5cdaf312d99073f 2493806
+sig 4 941182af7cd2fffb 2493806
+sig 5 941182af7cd2fffb 2493806
+fsig 2 fbe094c2de0c8119 2493806
+fsig 3 ae2b6f8e0928d837 2493807
+fsig 4 9b6db08e3588fbab 2493806
+fsig 5 0f02ed50fee26f63 2493807

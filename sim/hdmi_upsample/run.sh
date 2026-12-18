@@ -22,6 +22,13 @@ for L in 64000 32000; do
 	done
 done
 
+# signal_generator genlocked at clk_hdmi's 148.6486 MHz: the 312-line PAL
+# frame end trims the last of 750 CEA lines by ~148 clocks, never leaves a
+# stub line (tb_siggen_genlock.v; at 148.5 MHz the frame was 749.2 lines).
+iverilog -g2012 -o build/tb_siggen_genlock.vvp tb_siggen_genlock.v $A/signal_generator.sv
+if vvp -n build/tb_siggen_genlock.vvp +matched | grep -q "ALL TESTS PASSED"; then echo "  pass  generator genlock, PAL frame at 148.6486 MHz"
+else echo "  FAIL  generator genlock"; fail=1; fi
+
 # frame_freq.sv against the old frame_freq.v + pal_to_ddr r_50hz chain
 # (tb_frame_freq.v, ref/frame_freq_ref.v): every clock of the boundary sweeps
 # (+-200 periods, two frames each) at the window edges lo / hi and at the old

@@ -23,7 +23,8 @@ create_generated_clock -name clk_sd_114 [get_pins $amiga_mmcm/CLKOUT1]
 create_generated_clock -name dll_28     [get_pins $amiga_mmcm/CLKOUT2]
 create_generated_clock -name clk_38     [get_pins $amiga_mmcm/CLKOUT3]
 
-# HDMI MMCM (rtl/soc/minimig_openaars_top.v clk_hdmi): 50 x 37.125 / 2 / 6.25 = 148.5 MHz
+# HDMI MMCM (rtl/soc/minimig_openaars_top.v clk_hdmi): 50 x 13.75 / 4.625 = 148.6486 MHz
+#   (matched to the PAL Amiga frame, not CEA's 148.5: see the RTL comment)
 #   clk_148 is the ADV7511 DDR data clock; the 74.25 MHz pixel clock is a fabric divider of it.
 create_generated_clock -name clk_148 [get_pins clk_hdmi/CLKOUT0]
 

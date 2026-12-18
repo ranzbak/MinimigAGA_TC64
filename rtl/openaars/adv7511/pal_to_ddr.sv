@@ -351,9 +351,11 @@ module pal_to_ddr #(
   logic       w_gen_frame;
   // 720p50 / 720p60 raster (front porch by w_hz60), restarted at the upsampler's frame end.
   // Vertically: 15 blank lines, the 720 active ones (the rows the display showed when
-  // adv_ddr made its own DE), vsync right after them, the back porch: 750 lines.  No
-  // front porch: VPOS can end a frame after 307 input lines (737 HD lines at 50 Hz),
-  // and every frame needs its vsync.
+  // adv_ddr made its own DE), the CEA-861 front porch (5), vsync (5) and back porch
+  // (20, the 15 top lines included): 750 lines.  A frame VPOS ends before its vsync
+  // line gets the vsync on the next frame's top lines (the generator's owed vsync).
+  // Until 2026-12-17 the front porch was 0 / back porch 25.  (A Samsung
+  // UE32ES6140W TV says "no signal" with either; still open 2026-12-18.)
   /* verilator lint_off PINCONNECTEMPTY */
   signal_generator #(
     .PAL_HZ_ACT_PIX(1280),
@@ -363,9 +365,9 @@ module pal_to_ddr #(
     .PAL_HZ_BACK_PORCH(220),
     .PAL_VT_TOP(15),
     .PAL_VT_ACT_LN(720),
-    .PAL_VT_FRONT_PORCH(0),
+    .PAL_VT_FRONT_PORCH(5),
     .PAL_VT_SYNC_WIDTH(5),
-    .PAL_VT_BACK_PORCH(25)
+    .PAL_VT_BACK_PORCH(20)
   ) hd_gen (
     .clk(clk_148),
     .reset(reset),

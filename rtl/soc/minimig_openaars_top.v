@@ -448,11 +448,21 @@ assign uart1_txd = ctrl_tx;
 
 MMCME2_ADV #(
   .BANDWIDTH("OPTIMIZED"),
-  .CLKFBOUT_MULT_F(37.125), // 1000  MHz
+  // 50 x 13.75 / 4.625 = 148.6486 MHz, not 148.5: signal_generator's 750
+  // CEA lines of 1980 pixels at half this clock last one 312-line PAL Amiga
+  // frame (19.9790 ms, dll_28 28.359375 MHz) less 148 clocks, so the genlock
+  // restart (i_frame_end) trims the last back-porch line by 74 px.  At 148.5
+  // MHz the frame was 749 lines with a cut line.  (A Samsung UE32ES6140W TV
+  // shows "no signal" with either; still open 2026-12-18.)  312, not 313: an image matched to
+  // 313 lines gave 748-line frames and Paul's monitor said "no support"
+  // (sim/hdmi_upsample tb_crt_frame +long, -DHP148).  The 74.32 MHz pixel
+  // clock is +0.10% from CEA 720p50, inside its +-0.5%.  (2026-12-17:
+  // 43.875 / 2 / 7.375 = 148.7288 for the old 1981-pixel lines.)
+  .CLKFBOUT_MULT_F(13.75), // VCO 687.5 MHz
   .CLKFBOUT_PHASE(0.000), // No offset
   .CLKIN1_PERIOD(20), // 50      MHz (20 ns)
-  .CLKOUT0_DIVIDE_F(6.25), // 148.5 MHz /4 divide
-  .DIVCLK_DIVIDE(2),
+  .CLKOUT0_DIVIDE_F(4.625), // 148.6486 MHz
+  .DIVCLK_DIVIDE(1),
   .REF_JITTER1(0.002),
   .REF_JITTER2(0.010)
 ) clk_hdmi (

@@ -130,7 +130,11 @@ module tb_crt_frame;
 
 reg clk_114 = 0, clk_148 = 0, reset = 1;
 always #4.4075 clk_114 = ~clk_114;   // 113.4375 MHz
-always #3.367  clk_148 = ~clk_148;   // 148.5 MHz
+`ifdef HP148
+always #(`HP148) clk_148 = ~clk_148;  // another clk_hdmi (e.g. 3.367: 148.5 MHz)
+`else
+always #3.36364 clk_148 = ~clk_148;  // 148.6486 MHz, clk_hdmi (minimig_openaars_top.v)
+`endif
 
 // ---- controls ----
 integer frames = 1, first = 3, cfgframe = -1, cfgline = 0, cfg = 0, cfg2 = 0;
@@ -189,6 +193,8 @@ end
 reg [12:0] hcnt = 0;       // clk_114 in the line, 0..7263
 reg [8:0]  vcnt = 300;     // start just before a vsync
 reg        long_field = 0; // this field is the long one (lace)
+reg        longnl = 0;     // +long: non-interlaced long fields, 313 lines each
+initial longnl = $test$plusargs("long");
 integer    field_no = 0;   // vcnt wraps so far
 reg        ntsc_f = 0;     // this field is an NTSC one
 initial #1 ntsc_f = ntsc || (ntscfrom == 0);
@@ -224,7 +230,7 @@ always @(posedge clk_114) begin
 		hcnt <= 0;
 		if (vcnt == vlast) begin
 			vcnt <= 0;
-			long_field <= lace ? ~long_field : 1'b0;
+			long_field <= lace ? ~long_field : longnl;
 			field_no = field_no + 1;
 			ntsc_f <= ntsc || (field_no >= ntscfrom && field_no < ntscto);
 		end else vcnt <= vcnt + 1'b1;
@@ -535,12 +541,27 @@ integer fdp = 0;
 reg [8*200-1:0] fname;
 integer hdvs = 0, hdfno = 0;
 reg     vs_q = 0;
+// the generator's hsync period (rising edge to rising edge), per HD frame
+integer hsp_t = 0, hsp_last = -1, hsp_min = 1 << 30, hsp_max = 0;
+reg     hsp_q = 0;
+always @(posedge clk_148) begin
+	hsp_t = hsp_t + 1;
+	hsp_q <= dut.w_hd_gen_hsync;
+	if (dut.w_hd_gen_hsync && !hsp_q) begin
+		if (hsp_last >= 0) begin
+			if (hsp_t - hsp_last < hsp_min) hsp_min = hsp_t - hsp_last;
+			if (hsp_t - hsp_last > hsp_max) hsp_max = hsp_t - hsp_last;
+		end
+		hsp_last = hsp_t;
+	end
+end
 always @(posedge clk_148) begin
 	vs_q <= dut.w_hd_vsync;
 	if (dut.w_hd_vsync && !vs_q) hdvs = hdvs + 1;
 	if (n_frame) begin
 		// the frame that ends here: same numbering as "new frame N"
-		$display("hd frame %0d: %0d lines, %0d vsync", hdfno, hdl, hdvs);
+		$display("hd frame %0d: %0d lines, %0d vsync, generator hsync period %0d..%0d clocks", hdfno, hdl, hdvs, hsp_min, hsp_max);
+		hsp_min = 1 << 30; hsp_max = 0;
 		hdfno = hdfno + 1;
 		hdvs = 0;
 		hdl = 0;

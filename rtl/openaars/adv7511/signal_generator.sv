@@ -106,13 +106,15 @@ localparam logic [VW-1:0] VT_WD    = VW'(WD_LINES);
 localparam logic [VW-1:0] VT_LAST  = VW'(PAL_VT_TOTAL - 1);                      // free-run frame: 0 .. VT_LAST
 
 // the line's constants for the selected rate, registered (static)
-logic [HW-1:0] c_total = HW'(PAL_HZ_TOTAL);                       // last hz_count of a line
-logic [HW-1:0] c_act   = HW'(PAL_HZ_TOTAL - PAL_HZ_ACT_PIX);      // active from hz_count > c_act
+// hz_count runs 0 .. TOTAL-1: a CEA line of exactly TOTAL pixels (until
+// 2026-12-17 it ran to TOTAL, 1981 px at 50 Hz, a back porch of 221)
+logic [HW-1:0] c_total = HW'(PAL_HZ_TOTAL - 1);                       // last hz_count of a line
+logic [HW-1:0] c_act   = HW'(PAL_HZ_TOTAL - 1 - PAL_HZ_ACT_PIX);      // active from hz_count > c_act
 logic [HW-1:0] c_fp    = HW'(PAL_HZ_FRONT_PORCH);                 // hsync from here ...
 logic [HW-1:0] c_fps   = HW'(PAL_HZ_FRONT_PORCH + PAL_HZ_SYNC_WIDTH);   // ... to here
 always_ff @(posedge clk) begin
-    c_total <= i_hz60 ? HW'(PAL_HZ_TOTAL60) : HW'(PAL_HZ_TOTAL);
-    c_act   <= i_hz60 ? HW'(PAL_HZ_TOTAL60 - PAL_HZ_ACT_PIX) : HW'(PAL_HZ_TOTAL - PAL_HZ_ACT_PIX);
+    c_total <= i_hz60 ? HW'(PAL_HZ_TOTAL60 - 1) : HW'(PAL_HZ_TOTAL - 1);
+    c_act   <= i_hz60 ? HW'(PAL_HZ_TOTAL60 - 1 - PAL_HZ_ACT_PIX) : HW'(PAL_HZ_TOTAL - 1 - PAL_HZ_ACT_PIX);
     c_fp    <= i_hz60 ? HW'(PAL_HZ_FRONT_PORCH60) : HW'(PAL_HZ_FRONT_PORCH);
     c_fps   <= i_hz60 ? HW'(PAL_HZ_FRONT_PORCH60 + PAL_HZ_SYNC_WIDTH) : HW'(PAL_HZ_FRONT_PORCH + PAL_HZ_SYNC_WIDTH);
 end
